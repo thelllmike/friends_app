@@ -1,0 +1,58 @@
+# Build the web version of the app and upload it to the VPS on every push to auto-next.
+# Caddy serves /opt/friends/webapp at https://friendstv.tech/app/ (app.json: experiments.baseUrl = "/app").
+#
+# Secrets: VPS_HOST, VPS_SSH_KEY (deploy-only key), VPS_KNOWN_HOSTS (pinned host key)
+# Variables (public, baked into the web bundle): EXPO_PUBLIC_API_URL, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+#   EXPO_PUBLIC_TERMS_URL, EXPO_PUBLIC_PRIVACY_URL
+name: Deploy web
+
+on:
+  push:
+    branches: [auto-next]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Build web
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          EXPO_PUBLIC_TERMS_URL: ${{ vars.EXPO_PUBLIC_TERMS_URL }}
+          EXPO_PUBLIC_PRIVACY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_URL }}
+        run: |
+          test -n "$EXPO_PUBLIC_API_URL" || { echo "EXPO_PUBLIC_API_URL variable is not set"; exit 1; }
+          npx expo export --platform web
+          test -f dist/index.html
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Upload to the VPS
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          rsync -az --delete -e "ssh -o StrictHostKeyChecking=yes" dist/ root@"$HOST":/opt/friends/webapp/
+          curl -fsS -o /dev/null https://friendstv.tech/app/ && echo "web app is up"

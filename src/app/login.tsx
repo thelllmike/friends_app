@@ -1,16 +1,19 @@
-// Login / Sign up (design 05): Google, Apple, phone; 18+ and Terms consent required.
+// Login / Sign up (design 05): Google, Apple, phone (web: Google only); 18+ and Terms consent required.
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Smartphone } from 'lucide-react-native';
 import { Button, Checkbox, LogoMark, Screen, T } from '@/components/ui';
+import { GoogleWebButton } from '@/components/GoogleWebButton';
 import { toast } from '@/components/Toast';
 import { api, AuthOut } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
 import { authErrorMessage, consent, PRIVACY_URL, TERMS_URL } from '@/lib/consent';
 import { appleAvailable, appleCredential, Cancelled, googleAvailable, googleIdToken } from '@/lib/signin';
 import { colors, font } from '@/lib/theme';
+
+const isWeb = Platform.OS === 'web';
 
 export default function Login() {
   const router = useRouter();
@@ -36,16 +39,18 @@ export default function Login() {
     router.replace(homeFor(a.user));
   };
 
-  const google = async () => {
+  const googleWith = async (getToken: () => Promise<string>) => {
     if (needConsent()) return;
     setBusy('google'); setError(null);
     try {
-      const id_token = await googleIdToken();
+      const id_token = await getToken();
       await finish(await api<AuthOut>('/auth/google', { method: 'POST', auth: false, body: { id_token, ...consent } }));
     } catch (e) {
       if (!(e instanceof Cancelled)) setError(authErrorMessage(e));
     } finally { setBusy(null); }
   };
+
+  const google = () => googleWith(googleIdToken);
 
   const apple = async () => {
     if (needConsent()) return;
@@ -71,7 +76,11 @@ export default function Login() {
       </View>
 
       <View style={styles.buttons}>
-        {googleAvailable ? (
+        {googleAvailable && isWeb ? (
+          <GoogleWebButton ready={ready} busy={busy === 'google'} onBlocked={needConsent}
+            onToken={(t) => googleWith(async () => t)} onError={(e) => setError(authErrorMessage(e))} />
+        ) : null}
+        {googleAvailable && !isWeb ? (
           <Button kind="outline" title="Continue with Google" onPress={google} loading={busy === 'google'}
             icon={<Text style={styles.g}>G</Text>} />
         ) : null}
@@ -82,8 +91,13 @@ export default function Login() {
             cornerRadius={22} style={{ width: '100%', height: 56, opacity: busy === 'apple' ? 0.6 : 1 }}
             onPress={apple} />
         ) : null}
-        <Button kind="secondary" title="Continue with phone number" onPress={phone} testID="login-phone"
-          icon={<Smartphone size={20} color={colors.text} />} />
+        {!isWeb ? (
+          <Button kind="secondary" title="Continue with phone number" onPress={phone} testID="login-phone"
+            icon={<Smartphone size={20} color={colors.text} />} />
+        ) : null}
+        {isWeb && !googleAvailable ? (
+          <Text style={styles.error}>Sign-in is not available right now. Please try again later.</Text>
+        ) : null}
       </View>
 
       <View style={styles.consent}>

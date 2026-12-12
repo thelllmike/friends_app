@@ -1,6 +1,6 @@
 // Linked accounts: see / link / unlink Google, Apple and phone sign-in methods.
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Apple, Smartphone } from 'lucide-react-native';
 import { Button, Input, Screen, T } from '@/components/ui';
@@ -75,7 +75,7 @@ export default function LinkedAccounts() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
           <T style={{ color: colors.muted, fontSize: 14, marginTop: 4 }}>Sign in to the same Friends account with any of these.</T>
           <Group>
-            {googleAvailable || get('google') ? <Row Icon={G} label="Google" value={get('google')?.email || (get('google') ? 'Linked' : null)} right={action('google', linkGoogle)} /> : null}
+            {(googleAvailable && Platform.OS !== 'web') || get('google') ? <Row Icon={G} label="Google" value={get('google')?.email || (get('google') ? 'Linked' : null)} right={action('google', linkGoogle)} /> : null}
             {hasApple || get('apple') ? <Row Icon={Apple} label="Apple" value={get('apple')?.email || (get('apple') ? 'Linked' : null)} right={action('apple', linkApple)} /> : null}
             <Row Icon={Smartphone} label="Phone" value={get('phone')?.phone} right={action('phone', () => setPhoneOpen(true))} />
           </Group>
