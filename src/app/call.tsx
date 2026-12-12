@@ -2,16 +2,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Camera, CameraOff, ChevronDown, Flag, Heart, LogOut, MessageCircle, Mic, MicOff, PhoneOff, Radio as RadioIcon, Send,
+  Camera, CameraOff, ChevronDown, EyeOff, Flag, Heart, LogOut, MessageCircle, Mic, MicOff, PhoneOff, Radio as RadioIcon, Send,
   SkipForward, SwitchCamera, Users, Video, VideoOff, CircleAlert,
 } from 'lucide-react-native';
 import { useCall } from '@/call/useCall';
 import { isWeb, VideoView } from '@/call/rtc';
+import { NUDITY_FEATURE, nudityGuardSupported, useNudityGuard } from '@/call/nudity';
+import { NUDITY_PREF } from '@/call/nudity.shared';
+import { useAuth } from '@/lib/auth';
+import { prefs } from '@/lib/storage';
 import { RemotePlaceholder } from '@/components/Illustrations';
 import { ReportSheet } from '@/components/ReportSheet';
 import { StateScreen } from '@/components/StateScreen';
@@ -62,6 +67,8 @@ function CtrlButton({ onPress, label, children, active = true, danger }: { onPre
 }
 
 const AUTO_NEXT_MS = 2000;
+// Web: at this width and up the two video tiles sit side by side; below it they stack.
+const SPLIT_MIN_WIDTH = 760;
 
 export default function CallScreen() {
   const router = useRouter();
@@ -88,6 +95,16 @@ export default function CallScreen() {
   }, [call.phase, autoNextStopped, reportOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const seconds = useTimer(call.connectedAt);
   const listRef = useRef<FlatList>(null);
+  const { width } = useWindowDimensions();
+  // Nudity protection (Premium): blur the stranger's video when nudity shows, skip if it keeps showing.
+  const { me } = useAuth();
+  const [nudityPref, setNudityPref] = useState(true);
+  useEffect(() => { prefs.get<boolean>(NUDITY_PREF, true).then(setNudityPref); }, []);
+  const guardOn = NUDITY_FEATURE && nudityGuardSupported && !!me?.is_premium && nudityPref;
+  const { blurred } = useNudityGuard(call.phase === 'matched' ? call.remote : null, guardOn, () => {
+    toast('We skipped someone because nudity was detected. You can report them from Recent.');
+    call.next();
+  });
 
   useEffect(() => { if (call.error) { toast(call.error, 'error'); call.setError(null); } }, [call.error]); // eslint-disable-line
   useEffect(() => { if (call.messages.length) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }, [call.messages.length]);
@@ -146,126 +163,99 @@ export default function CallScreen() {
   const m = call.match;
   const showChat = chatOpen && inCall;
 
-  return (
-    <View style={styles.root}>
-      <LinearGradient colors={gradient.call} style={StyleSheet.absoluteFill} />
-      {inCall ? (
-        <>
-          <RemotePlaceholder />
-          {call.remote ? <VideoView stream={call.remote} style={StyleSheet.absoluteFill} /> : null}
-          <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.topShade} pointerEvents="none" />
-          <LinearGradient colors={['transparent', 'rgba(5,12,30,0.75)']} style={styles.bottomShade} pointerEvents="none" />
-        </>
+  // ---- pieces shared by the full-screen (app) and split (web) layouts ------------------------------
+  const partnerInfo = inCall && m ? (
+    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexShrink: 1 }}>
+      <View style={styles.partnerPill}>
+        {m.partner.photo_url ? <Avatar uri={m.partner.photo_url} size={34} /> : (
+          <View style={styles.cc}><Text style={styles.ccText}>{m.partner.country || '?'}</Text></View>
+        )}
+        <View style={{ flexShrink: 1 }}>
+          <Text style={styles.pName} numberOfLines={1}>{m.partner.display_name || 'Someone'}{m.partner.age ? `, ${m.partner.age}` : ''}</Text>
+          {m.partner.country ? <Text style={styles.pCountry} numberOfLines={1}>{countryName(m.partner.country)}</Text> : null}
+        </View>
+      </View>
+      <View style={styles.timer}><Text style={styles.timerText} accessibilityLabel={`Call time ${fmtTime(seconds)}`}>{call.connectedAt ? fmtTime(seconds) : 'Connecting…'}</Text></View>
+    </View>
+  ) : null;
+
+  const flipButton = (
+    <Pressable style={styles.roundGlass} onPress={call.flipCamera} accessibilityRole="button" accessibilityLabel="Switch camera"><SwitchCamera size={20} color="#fff" /></Pressable>
+  );
+
+  const selfVideo = call.local ? (call.camOn ? <VideoView stream={call.local} mirror={call.front} style={StyleSheet.absoluteFill} /> : (
+    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B2C5A' }]}><VideoOff size={22} color="#fff" /></View>
+  )) : null;
+
+  const searchContent = (compact: boolean) => (
+    <View style={styles.searchMid}>
+      {compact ? <ActivityIndicator size="large" color="#fff" style={{ marginBottom: 16 }} /> : <Pulse />}
+      <Text style={[styles.searchTitle, compact && { fontSize: 20 }]} accessibilityRole="header">
+        {call.phase === 'reconnecting' ? 'Reconnecting…' : call.phase === 'starting' ? 'Starting camera…' : 'Finding someone…'}
+      </Text>
+      <Text style={styles.searchSub}>
+        {call.searchInfo?.filtersIgnored ? 'The gender filter is a Premium feature, so we’re matching you with everyone.' : 'Matching you with someone online right now'}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: compact ? 12 : 18 }}>
+        {filterLabels.map((l) => <View key={l} style={styles.glassChip}><Text style={styles.glassChipText}>{l}</Text></View>)}
+      </View>
+    </View>
+  );
+
+  const chatList = showChat ? (
+    <FlatList ref={listRef} data={call.messages} keyExtractor={(x) => x.id} style={styles.chatList}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8, flexGrow: 1, justifyContent: 'flex-end' }}
+      ListEmptyComponent={<Text style={[styles.searchSub, { textAlign: 'center' }]}>Say hi to {m?.partner.display_name || 'your match'} 👋</Text>}
+      renderItem={({ item }) => (
+        <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.pending && { opacity: 0.7 }]}>
+          <Text style={[styles.bubbleText, item.mine && { color: '#fff' }]}>{item.text}</Text>
+        </View>
+      )} />
+  ) : null;
+
+  const bottomBar = inCall && m ? (
+    <View style={styles.bottom}>
+      {!showChat && m.shared.length ? (
+        <View style={styles.likes}><Heart size={14} color="#FF8FA3" /><Text style={styles.likesText}>You both like {m.shared.slice(0, 2).join(' and ')}</Text></View>
       ) : null}
-
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          {/* ---- top bar */}
-          <View style={styles.top}>
-            {inCall && m ? (
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                <View style={styles.partnerPill}>
-                  {m.partner.photo_url ? <Avatar uri={m.partner.photo_url} size={34} /> : (
-                    <View style={styles.cc}><Text style={styles.ccText}>{m.partner.country || '?'}</Text></View>
-                  )}
-                  <View>
-                    <Text style={styles.pName} numberOfLines={1}>{m.partner.display_name || 'Someone'}{m.partner.age ? `, ${m.partner.age}` : ''}</Text>
-                    {m.partner.country ? <Text style={styles.pCountry}>{countryName(m.partner.country)}</Text> : null}
-                  </View>
-                </View>
-                <View style={styles.timer}><Text style={styles.timerText} accessibilityLabel={`Call time ${fmtTime(seconds)}`}>{call.connectedAt ? fmtTime(seconds) : 'Connecting…'}</Text></View>
-              </View>
-            ) : (
-              <View style={styles.camPill}><Video size={16} color="#fff" /><Text style={styles.camPillText}>Your camera</Text></View>
-            )}
-            {!inCall ? (
-              <Pressable style={styles.roundGlass} onPress={call.flipCamera} accessibilityRole="button" accessibilityLabel="Switch camera"><SwitchCamera size={20} color="#fff" /></Pressable>
-            ) : null}
+      {showChat ? (
+        <View style={styles.chatBar}>
+          <Pressable style={styles.roundGlass} onPress={() => setChatOpen(false)} accessibilityLabel="Hide chat" accessibilityRole="button"><ChevronDown size={20} color="#fff" /></Pressable>
+          <TextInput testID="chat-input" value={draft} onChangeText={setDraft} placeholder="Say something nice…" placeholderTextColor="rgba(255,255,255,0.6)"
+            style={styles.chatInput} maxLength={500} returnKeyType="send" onSubmitEditing={() => { call.sendChat(draft); setDraft(''); }} blurOnSubmit={false} />
+          <Pressable testID="chat-send" style={[styles.roundGlass, { backgroundColor: colors.blue, borderColor: colors.blue }]} accessibilityLabel="Send" accessibilityRole="button"
+            onPress={() => { call.sendChat(draft); setDraft(''); }}><Send size={18} color="#fff" /></Pressable>
+          <Pressable style={styles.roundGlass} onPress={call.next} accessibilityLabel="Next person" accessibilityRole="button"><SkipForward size={20} color="#fff" /></Pressable>
+        </View>
+      ) : (
+        <>
+          <View style={styles.ctrls}>
+            <CtrlButton label={call.micOn ? 'Mute microphone' : 'Unmute microphone'} onPress={call.toggleMic} active={call.micOn}>
+              {call.micOn ? <Mic size={22} color="#fff" /> : <MicOff size={22} color={colors.text} />}
+            </CtrlButton>
+            <CtrlButton label={call.camOn ? 'Turn camera off' : 'Turn camera on'} onPress={call.toggleCam} active={call.camOn}>
+              {call.camOn ? <Camera size={22} color="#fff" /> : <CameraOff size={22} color={colors.text} />}
+            </CtrlButton>
+            <CtrlButton label="Open chat" onPress={() => setChatOpen(true)}><MessageCircle size={22} color="#fff" /></CtrlButton>
+            <CtrlButton label="Report" onPress={() => setReportOpen('live')}><Flag size={22} color="#fff" /></CtrlButton>
+            <CtrlButton label="End call" danger onPress={() => { call.hangUp(); exit(); }}><PhoneOff size={22} color="#fff" /></CtrlButton>
           </View>
+          <Button testID="next" title="Next" onPress={call.next} iconRight={<SkipForward size={20} color="#fff" />} />
+        </>
+      )}
+    </View>
+  ) : (
+    <View style={styles.bottom}>
+      <Button title="Cancel" kind="dark" onPress={() => { call.cancelSearch(); exit(); }} style={styles.cancel} />
+    </View>
+  );
 
-          {/* ---- self view */}
-          {call.local ? (
-            <View style={[styles.selfTile, !inCall && styles.selfTileSearching]}>
-              {call.camOn ? <VideoView stream={call.local} mirror={call.front} style={StyleSheet.absoluteFill} /> : (
-                <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B2C5A' }]}><VideoOff size={22} color="#fff" /></View>
-              )}
-              <Text style={styles.youLabel}>You</Text>
-            </View>
-          ) : null}
-
-          {/* ---- middle */}
-          {!inCall ? (
-            <View style={styles.searchMid}>
-              <Pulse />
-              <Text style={styles.searchTitle} accessibilityRole="header">
-                {call.phase === 'reconnecting' ? 'Reconnecting…' : call.phase === 'starting' ? 'Starting camera…' : 'Finding someone…'}
-              </Text>
-              <Text style={styles.searchSub}>
-                {call.searchInfo?.filtersIgnored ? 'The gender filter is a Premium feature, so we’re matching you with everyone.' : 'Matching you with someone online right now'}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-                {filterLabels.map((l) => <View key={l} style={styles.glassChip}><Text style={styles.glassChipText}>{l}</Text></View>)}
-              </View>
-            </View>
-          ) : (
-            <View style={{ flex: 1 }}>
-              {showChat ? (
-                <FlatList ref={listRef} data={call.messages} keyExtractor={(x) => x.id} style={styles.chatList}
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8, flexGrow: 1, justifyContent: 'flex-end' }}
-                  ListEmptyComponent={<Text style={[styles.searchSub, { textAlign: 'center' }]}>Say hi to {m?.partner.display_name || 'your match'} 👋</Text>}
-                  renderItem={({ item }) => (
-                    <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.pending && { opacity: 0.7 }]}>
-                      <Text style={[styles.bubbleText, item.mine && { color: '#fff' }]}>{item.text}</Text>
-                    </View>
-                  )} />
-              ) : null}
-            </View>
-          )}
-
-          {/* ---- bottom */}
-          {inCall && m ? (
-            <View style={styles.bottom}>
-              {!showChat && m.shared.length ? (
-                <View style={styles.likes}><Heart size={14} color="#FF8FA3" /><Text style={styles.likesText}>You both like {m.shared.slice(0, 2).join(' and ')}</Text></View>
-              ) : null}
-              {showChat ? (
-                <View style={styles.chatBar}>
-                  <Pressable style={styles.roundGlass} onPress={() => setChatOpen(false)} accessibilityLabel="Hide chat" accessibilityRole="button"><ChevronDown size={20} color="#fff" /></Pressable>
-                  <TextInput testID="chat-input" value={draft} onChangeText={setDraft} placeholder="Say something nice…" placeholderTextColor="rgba(255,255,255,0.6)"
-                    style={styles.chatInput} maxLength={500} returnKeyType="send" onSubmitEditing={() => { call.sendChat(draft); setDraft(''); }} blurOnSubmit={false} />
-                  <Pressable testID="chat-send" style={[styles.roundGlass, { backgroundColor: colors.blue, borderColor: colors.blue }]} accessibilityLabel="Send" accessibilityRole="button"
-                    onPress={() => { call.sendChat(draft); setDraft(''); }}><Send size={18} color="#fff" /></Pressable>
-                  <Pressable style={styles.roundGlass} onPress={call.next} accessibilityLabel="Next person" accessibilityRole="button"><SkipForward size={20} color="#fff" /></Pressable>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.ctrls}>
-                    <CtrlButton label={call.micOn ? 'Mute microphone' : 'Unmute microphone'} onPress={call.toggleMic} active={call.micOn}>
-                      {call.micOn ? <Mic size={22} color="#fff" /> : <MicOff size={22} color={colors.text} />}
-                    </CtrlButton>
-                    <CtrlButton label={call.camOn ? 'Turn camera off' : 'Turn camera on'} onPress={call.toggleCam} active={call.camOn}>
-                      {call.camOn ? <Camera size={22} color="#fff" /> : <CameraOff size={22} color={colors.text} />}
-                    </CtrlButton>
-                    <CtrlButton label="Open chat" onPress={() => setChatOpen(true)}><MessageCircle size={22} color="#fff" /></CtrlButton>
-                    <CtrlButton label="Report" onPress={() => setReportOpen('live')}><Flag size={22} color="#fff" /></CtrlButton>
-                    <CtrlButton label="End call" danger onPress={() => { call.hangUp(); exit(); }}><PhoneOff size={22} color="#fff" /></CtrlButton>
-                  </View>
-                  <Button testID="next" title="Next" onPress={call.next} iconRight={<SkipForward size={20} color="#fff" />} />
-                </>
-              )}
-            </View>
-          ) : (
-            <View style={styles.bottom}>
-              <Button title="Cancel" kind="dark" onPress={() => { call.cancelSearch(); exit(); }} style={styles.cancel} />
-            </View>
-          )}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-
+  const overlays = (
+    <>
       {/* ---- partner left (17) */}
       {call.phase === 'partner_left' ? (
         <View style={[StyleSheet.absoluteFill, styles.leftScrim]}>
-          <View style={styles.leftCard}>
+          <View style={[styles.leftCard, isWeb && { width: '100%', maxWidth: 420, alignSelf: 'center' }]}>
             <View style={styles.leftIcon}><LogOut size={26} color="#F0A030" /></View>
             <T v="h2" style={{ textAlign: 'center', marginTop: 18 }} accessibilityRole="header">{partnerName} left the chat</T>
             {autoNextStopped ? (
@@ -300,6 +290,85 @@ export default function CallScreen() {
           toast(block ? 'Reported and blocked. Thanks for keeping Friends safe.' : 'Thanks, we’ll review your report.');
           if (wasLive) call.joinQueue();
         }} />
+    </>
+  );
+
+  // ---- web: stranger and you in two equal tiles (side by side on wide screens, stacked on phones) --
+  if (isWeb) {
+    const wide = width >= SPLIT_MIN_WIDTH;
+    return (
+      <View style={styles.root}>
+        <LinearGradient colors={gradient.call} style={StyleSheet.absoluteFill} />
+        <View style={[styles.splitPage, wide && styles.splitPageWide]}>
+          <View style={[styles.split, { flexDirection: wide ? 'row' : 'column' }, showChat && !wide && { flex: 0.9 }]}>
+            {/* stranger */}
+            <View style={styles.tile} testID="tile-stranger">
+              {inCall ? (
+                <>
+                  <RemotePlaceholder />
+                  {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
+                  {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
+                  <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
+                </>
+              ) : searchContent(!wide)}
+              <View style={styles.tileTop}>
+                {partnerInfo ?? <View style={styles.tileTag}><Text style={styles.tileTagText}>Stranger</Text></View>}
+              </View>
+            </View>
+            {/* you */}
+            <View style={styles.tile} testID="tile-you">
+              {selfVideo}
+              <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
+                <View style={styles.tileTag}><Text style={styles.tileTagText}>You</Text></View>
+                {!inCall ? flipButton : null}
+              </View>
+            </View>
+          </View>
+          {chatList ? <View style={[styles.splitChat, wide && { height: 220 }]}>{chatList}</View> : null}
+          <View style={wide ? styles.splitBottomWide : undefined}>{bottomBar}</View>
+        </View>
+        {overlays}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <LinearGradient colors={gradient.call} style={StyleSheet.absoluteFill} />
+      {inCall ? (
+        <>
+          <RemotePlaceholder />
+          {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
+                  {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
+          <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.topShade} pointerEvents="none" />
+          <LinearGradient colors={['transparent', 'rgba(5,12,30,0.75)']} style={styles.bottomShade} pointerEvents="none" />
+        </>
+      ) : null}
+
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {/* ---- top bar */}
+          <View style={styles.top}>
+            {partnerInfo ?? <View style={styles.camPill}><Video size={16} color="#fff" /><Text style={styles.camPillText}>Your camera</Text></View>}
+            {!inCall ? flipButton : null}
+          </View>
+
+          {/* ---- self view */}
+          {call.local ? (
+            <View style={[styles.selfTile, !inCall && styles.selfTileSearching]}>
+              {selfVideo}
+              <Text style={styles.youLabel}>You</Text>
+            </View>
+          ) : null}
+
+          {/* ---- middle */}
+          {!inCall ? searchContent(false) : <View style={{ flex: 1 }}>{chatList}</View>}
+
+          {/* ---- bottom */}
+          {bottomBar}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+      {overlays}
     </View>
   );
 }
@@ -351,4 +420,19 @@ const styles = StyleSheet.create({
   autoNextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, marginBottom: 22 },
   reportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 18 },
   reportLinkText: { color: colors.muted, fontFamily: font.medium, fontSize: 13 },
+  // nudity protection
+  blurred: { filter: 'blur(36px)', transform: [{ scale: 1.15 }] } as any,
+  hiddenNote: { position: 'absolute', alignSelf: 'center', top: '45%', flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, backgroundColor: 'rgba(10,22,51,0.75)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
+  hiddenText: { color: '#fff', fontFamily: font.semi, fontSize: 14 },
+  // web split layout
+  splitPage: { flex: 1, padding: 12, gap: 12 },
+  splitPageWide: { padding: 20, gap: 16, width: '100%', maxWidth: 1400, alignSelf: 'center' },
+  split: { flex: 1, gap: 12, minHeight: 0 },
+  tile: { flex: 1, minHeight: 0, borderRadius: 20, overflow: 'hidden', backgroundColor: '#0E1F47', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  tileShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 110 },
+  tileTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', zIndex: 2 },
+  tileTag: { ...glass, backgroundColor: 'rgba(10,22,51,0.6)', borderRadius: 14, paddingHorizontal: 12, height: 30, justifyContent: 'center' },
+  tileTagText: { color: '#fff', fontFamily: font.semi, fontSize: 13 },
+  splitChat: { height: 160, borderRadius: 16, backgroundColor: 'rgba(10,22,51,0.45)', paddingTop: 8 },
+  splitBottomWide: { width: '100%', maxWidth: 560, alignSelf: 'center' },
 });

@@ -68,8 +68,10 @@ export default function Login() {
   const phone = () => { if (!needConsent()) router.push('/phone'); };
 
   return (
-    <Screen>
-      <View style={styles.head}>
+    <Screen style={isWeb ? styles.webCol : undefined}>
+      {/* web: one centered column (phone-width on big screens), vertically centered */}
+      {isWeb ? <View style={{ flex: 1 }} /> : null}
+      <View style={[styles.head, isWeb && { paddingTop: 24 }]}>
         <LogoMark size={72} />
         <T v="h1" style={{ marginTop: 26, textAlign: 'center' }} accessibilityRole="header">Welcome to Friends</T>
         <T style={{ color: colors.muted, marginTop: 10, textAlign: 'center', fontSize: 15 }}>Sign up or log in to start meeting people.</T>
@@ -124,6 +126,7 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   head: { alignItems: 'center', paddingTop: 40, paddingHorizontal: 24 },
+  webCol: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   buttons: { paddingHorizontal: 24, gap: 12, marginTop: 36 },
   g: { fontFamily: font.display, fontSize: 18, color: colors.blue },
   consent: { paddingHorizontal: 24, marginTop: 28, gap: 12 },

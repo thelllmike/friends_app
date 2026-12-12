@@ -3,12 +3,14 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Check, Crown, Lock, Users, X, Zap } from 'lucide-react-native';
+import { Check, Crown, EyeOff, Lock, Users, X, Zap } from 'lucide-react-native';
 import { Button, IconButton, Screen, T } from '@/components/ui';
 import { toast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { TERMS_URL } from '@/lib/consent';
+import { PayPalButtons, paypalAvailable } from '@/components/PayPalButtons';
+import { NUDITY_FEATURE, nudityGuardSupported } from '@/call/nudity';
 import { buy, closeStore, loadStorePlans, PurchaseCancelled, restore, storeAvailable, StorePlan } from '@/lib/purchases';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
@@ -17,6 +19,7 @@ type Feature = { id: string; title: string; description: string };
 const FEATURE_ICONS: Record<string, { Icon: any; tint: string; bg: string }> = {
   gender_filter: { Icon: Users, tint: colors.blue, bg: colors.blueSoft },
   priority_matching: { Icon: Zap, tint: colors.success, bg: 'rgba(31,169,113,0.12)' },
+  nudity_protection: { Icon: EyeOff, tint: '#C2410C', bg: 'rgba(234,88,12,0.12)' },
 };
 
 function per(p: Plan) {
@@ -37,12 +40,16 @@ export default function Premium() {
   const [sel, setSel] = useState<string | null>(null);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hasPayPal, setHasPayPal] = useState(false);
+  useEffect(() => { if (!storeAvailable) paypalAvailable().then(setHasPayPal); }, []);
+  const paid = async () => { await refreshMe(); toast('Welcome to Premium!'); router.back(); };
 
   useEffect(() => {
     (async () => {
       try {
         const r = await api<{ plans: Plan[]; features: Feature[] }>('/premium/plans', { auth: false });
-        setPlans(r.plans); setFeatures(r.features);
+        setPlans(r.plans);
+        setFeatures(r.features.filter((f) => f.id !== 'nudity_protection' || (NUDITY_FEATURE && nudityGuardSupported)));
         setSel((r.plans.find((p) => p.badge) || r.plans[1] || r.plans[0])?.code ?? null);
         const sp = await loadStorePlans(r.plans);
         setStore(Object.fromEntries(sp.map((x) => [x.code, x])));
@@ -128,6 +135,8 @@ export default function Premium() {
           storeAvailable ? <Button title="Manage subscription" kind="secondary" onPress={manage} /> : <Button title="Done" onPress={() => router.back()} />
         ) : storeAvailable ? (
           <Button testID="premium-continue" title="Continue" onPress={purchase} loading={busy === 'buy'} disabled={!sel || !!busy} />
+        ) : hasPayPal ? (
+          <PayPalButtons plan={sel} onPaid={paid} onError={(msg) => toast(msg, 'error')} />
         ) : (
           <T v="caption" style={{ textAlign: 'center', marginBottom: 8 }}>Get Premium in the Friends app for Android or iPhone.</T>
         )}
