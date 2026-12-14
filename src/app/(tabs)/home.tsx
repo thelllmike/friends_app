@@ -1,4 +1,4 @@
-// Home (design 07): online count, big Start button, "Match with" filters.
+// Home (design 07): online count, big Start button, "Match with" filters, search keywords.
 import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -7,6 +7,7 @@ import { Crown, Globe, Video } from 'lucide-react-native';
 import { Chip, LogoMark, Screen, T } from '@/components/ui';
 import { CountryPicker } from '@/components/CountryPicker';
 import { Sheet } from '@/components/Sheet';
+import { TopicPicker } from '@/components/TopicPicker';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useMatch } from '@/lib/match';
@@ -33,6 +34,7 @@ export default function HomeScreen() {
   }, [refreshMe]));
 
   const anywhere = filters.country === 'Anywhere' && filters.gender === 'Anywhere';
+  const free = !!me?.features_free;
   const genderLabel = GENDER_OPTS.find((g) => g.id === filters.gender)?.label;
 
   return (
@@ -71,12 +73,16 @@ export default function HomeScreen() {
           <T v="caption" style={{ marginBottom: 10 }}>Match with</T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 24 }}>
             <Chip label="Anywhere" selected={anywhere} icon={<Globe size={15} color={anywhere ? colors.blue : colors.text} />}
-              onPress={() => setFilters({ country: 'Anywhere', gender: 'Anywhere' })} />
+              onPress={() => setFilters({ ...filters, country: 'Anywhere', gender: 'Anywhere' })} />
             <Chip label={filters.country !== 'Anywhere' ? countryName(filters.country) : 'Country'}
               selected={filters.country !== 'Anywhere'} onPress={() => setCountryOpen(true)} />
             <Chip label={filters.gender !== 'Anywhere' ? genderLabel || 'Gender' : 'Gender'} locked={!premium}
               selected={filters.gender !== 'Anywhere'} onPress={() => (premium ? setGenderOpen(true) : router.push('/premium'))} />
           </ScrollView>
+          {free ? <Text style={styles.freeNote}>All Premium features are free right now.</Text> : null}
+          <View style={{ marginTop: 18 }}>
+            <TopicPicker value={filters.topics} onChange={(topics) => setFilters({ ...filters, topics })} />
+          </View>
         </View>
       </ScrollView>
 
@@ -107,4 +113,5 @@ const styles = StyleSheet.create({
   start: { width: 220, height: 220, borderRadius: 110, alignItems: 'center', justifyContent: 'center', gap: 10 },
   startText: { color: '#fff', fontFamily: font.display, fontSize: 22, lineHeight: 26, textAlign: 'center' },
   filters: { paddingLeft: 24, paddingBottom: 16 },
+  freeNote: { color: colors.success, fontFamily: font.medium, fontSize: 13, marginTop: 10 },
 });

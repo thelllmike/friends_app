@@ -16,6 +16,7 @@ export type Me = {
   interests: string[]; photo_url: string | null; language: string; email: string | null; phone: string | null;
   onboarding_step: number; onboarding_total_steps: number; onboarding_completed: boolean; profile_complete: boolean;
   is_premium: boolean; premium_until: string | null; created_at: string;
+  features_free?: boolean; // every Premium feature is free for everyone right now
 };
 export type AuthOut = { access_token: string; refresh_token: string; expires_in: number; is_new_user: boolean; user: Me };
 

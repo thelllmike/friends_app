@@ -54,3 +54,8 @@ export async function appleCredential(): Promise<{ identityToken: string; displa
     throw e;
   }
 }
+
+// Web only (see signin.web.ts): native builds use googleIdToken() with the regular button.
+export async function renderGoogleButton(_el: unknown, _onToken: (idToken: string) => void): Promise<void> {
+  throw new Error('renderGoogleButton is only used on the web.');
+}

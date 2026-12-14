@@ -1,12 +1,15 @@
 // Settings (design 13).
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ban, Crown, Globe, Link2, Lock, LogOut, ShieldCheck, Trash2, User } from 'lucide-react-native';
+import { Ban, Crown, EyeOff, Globe, Link2, Lock, LogOut, ShieldCheck, Trash2, User } from 'lucide-react-native';
 import { Avatar, Screen, T } from '@/components/ui';
 import { confirm, Group, Row } from '@/components/Rows';
 import { toast } from '@/components/Toast';
+import { NUDITY_FEATURE, nudityGuardSupported } from '@/call/nudity';
+import { NUDITY_PREF } from '@/call/nudity.shared';
 import { useAuth } from '@/lib/auth';
+import { prefs } from '@/lib/storage';
 import { useMatch } from '@/lib/match';
 import { googleSignOut } from '@/lib/signin';
 import { languageName } from '@/lib/languages';
@@ -17,7 +20,11 @@ export default function Settings() {
   const { me, signOut, deleteAccount } = useAuth();
   const { countryName } = useMatch();
   const [busy, setBusy] = useState(false);
+  const [nudity, setNudity] = useState(true);
+  useEffect(() => { prefs.get<boolean>(NUDITY_PREF, true).then(setNudity); }, []);
+  const toggleNudity = (v: boolean) => { setNudity(v); prefs.set(NUDITY_PREF, v); };
   if (!me) return null;
+  const showNudity = NUDITY_FEATURE && nudityGuardSupported;
 
   const logout = async () => {
     if (!(await confirm('Log out?', 'You can sign back in any time.', 'Log out'))) return;
@@ -42,7 +49,7 @@ export default function Settings() {
           <Avatar name={me.display_name} uri={me.photo_url} size={52} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{me.display_name || 'You'}{me.age ? `, ${me.age}` : ''}</Text>
-            <Text style={styles.sub} numberOfLines={1}>{countryName(me.country)}{me.is_premium ? ' · Premium' : ''}</Text>
+            <Text style={styles.sub} numberOfLines={1}>{countryName(me.country)}{me.is_premium && !me.features_free ? ' · Premium' : ''}</Text>
           </View>
           <Pressable onPress={() => router.push('/edit-profile')} style={styles.edit} accessibilityRole="button" accessibilityLabel="Edit profile">
             <Text style={styles.editText}>Edit</Text>
@@ -58,12 +65,18 @@ export default function Settings() {
         <Group title="Account">
           <Row Icon={User} label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row Icon={Link2} label="Linked accounts" onPress={() => router.push('/linked-accounts')} />
-          {me.is_premium ? <Row Icon={Crown} label="Premium" value="Active" onPress={() => router.push('/premium')} /> : null}
+          {me.is_premium ? <Row Icon={Crown} label="Premium" value={me.features_free ? 'Free for now' : 'Active'} onPress={() => router.push('/premium')} /> : null}
         </Group>
         <Group title="Privacy and safety">
           <Row Icon={Lock} label="Privacy" onPress={() => router.push('/privacy')} />
           <Row Icon={Ban} label="Blocked users" onPress={() => router.push('/blocked')} />
           <Row Icon={ShieldCheck} label="Safety tips" onPress={() => router.push('/safety-tips')} />
+          {showNudity ? (me.is_premium ? (
+            <Row Icon={EyeOff} label="Nudity protection"
+              right={<Switch value={nudity} onValueChange={toggleNudity} accessibilityLabel="Nudity protection" />} />
+          ) : (
+            <Row Icon={EyeOff} label="Nudity protection" value="Premium" onPress={() => router.push('/premium')} />
+          )) : null}
         </Group>
         <Group title="Preferences">
           <Row Icon={Globe} label="Language" value={languageName(me.language)} onPress={() => router.push('/language')} />
