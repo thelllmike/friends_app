@@ -49,7 +49,7 @@ export default function Settings() {
           <Avatar name={me.display_name} uri={me.photo_url} size={52} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{me.display_name || 'You'}{me.age ? `, ${me.age}` : ''}</Text>
-            <Text style={styles.sub} numberOfLines={1}>{countryName(me.country)}{me.is_premium ? ' · Premium' : ''}</Text>
+            <Text style={styles.sub} numberOfLines={1}>{countryName(me.country)}{me.is_premium && !me.features_free ? ' · Premium' : ''}</Text>
           </View>
           <Pressable onPress={() => router.push('/edit-profile')} style={styles.edit} accessibilityRole="button" accessibilityLabel="Edit profile">
             <Text style={styles.editText}>Edit</Text>
@@ -65,7 +65,7 @@ export default function Settings() {
         <Group title="Account">
           <Row Icon={User} label="Edit profile" onPress={() => router.push('/edit-profile')} />
           <Row Icon={Link2} label="Linked accounts" onPress={() => router.push('/linked-accounts')} />
-          {me.is_premium ? <Row Icon={Crown} label="Premium" value="Active" onPress={() => router.push('/premium')} /> : null}
+          {me.is_premium ? <Row Icon={Crown} label="Premium" value={me.features_free ? 'Free for now' : 'Active'} onPress={() => router.push('/premium')} /> : null}
         </Group>
         <Group title="Privacy and safety">
           <Row Icon={Lock} label="Privacy" onPress={() => router.push('/privacy')} />

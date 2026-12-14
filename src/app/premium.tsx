@@ -89,9 +89,9 @@ export default function Premium() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
         <View style={{ alignItems: 'center' }}>
           <LinearGradient colors={gradient.premium} style={[styles.crown, shadow.card]}><Crown size={32} color="#7A4A00" /></LinearGradient>
-          <T v="h1" style={{ marginTop: 18 }} accessibilityRole="header">{me?.is_premium ? 'You’re Premium' : 'Go Premium'}</T>
+          <T v="h1" style={{ marginTop: 18 }} accessibilityRole="header">{me?.features_free ? 'Premium is free right now' : me?.is_premium ? 'You’re Premium' : 'Go Premium'}</T>
           <T style={{ color: colors.muted, marginTop: 6, fontSize: 15, textAlign: 'center' }}>
-            {me?.is_premium && me.premium_until ? `Active until ${new Date(me.premium_until).toLocaleDateString()}` : 'Choose who you meet and match faster.'}
+            {me?.features_free ? 'Every Premium feature is unlocked for everyone. Enjoy!' : me?.is_premium && me.premium_until ? `Active until ${new Date(me.premium_until).toLocaleDateString()}` : 'Choose who you meet and match faster.'}
           </T>
         </View>
 
@@ -132,7 +132,7 @@ export default function Premium() {
 
       <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
         {me?.is_premium ? (
-          storeAvailable ? <Button title="Manage subscription" kind="secondary" onPress={manage} /> : <Button title="Done" onPress={() => router.back()} />
+          storeAvailable && !me.features_free ? <Button title="Manage subscription" kind="secondary" onPress={manage} /> : <Button title="Done" onPress={() => router.back()} />
         ) : storeAvailable ? (
           <Button testID="premium-continue" title="Continue" onPress={purchase} loading={busy === 'buy'} disabled={!sel || !!busy} />
         ) : hasPayPal ? (

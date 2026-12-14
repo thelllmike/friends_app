@@ -172,7 +172,7 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
         setPhase('no_users');
         break;
       case 'matched': {
-        const m: Match = { roomId: msg.room_id, role: msg.role, partner: msg.partner, shared: msg.shared_interests || [], matchedAt: Date.now() };
+        const m: Match = { roomId: msg.room_id, role: msg.role, partner: msg.partner, shared: [...(msg.shared_topics || []), ...(msg.shared_interests || [])], matchedAt: Date.now() };
         matchRef.current = m;
         setMatch(m);
         setMessages([]);
