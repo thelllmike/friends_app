@@ -9,9 +9,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera, CameraOff, ChevronDown, EyeOff, Flag, Heart, LogOut, MessageCircle, Mic, MicOff, PhoneOff, Radio as RadioIcon, Send,
-  SkipForward, SwitchCamera, Users, Video, VideoOff, CircleAlert, Maximize2, Minimize2, X,
+  SkipForward, SwitchCamera, Users, Video, VideoOff, CircleAlert, Maximize2, Minimize2, X, ChevronsLeft,
 } from 'lucide-react-native';
 import { useCall } from '@/call/useCall';
+import { SWIPE_DISTANCE, useSwipeNext } from '@/call/useSwipeNext';
 import { isWeb, VideoView } from '@/call/rtc';
 import { NUDITY_FEATURE, nudityGuardSupported, useNudityGuard } from '@/call/nudity';
 import { NUDITY_PREF } from '@/call/nudity.shared';
@@ -118,6 +119,30 @@ export default function CallScreen() {
   const listRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
   const fullscreen = useFullscreen();
+  // Swipe left on the stranger's video = Next. Shown once as a hint on phones (app and narrow web).
+  const matchedNow = call.phase === 'matched' && !!call.match;
+  const swipe = useSwipeNext(matchedNow && !reportOpen, () => call.next());
+  const touchUi = !isWeb || width < SPLIT_MIN_WIDTH;
+  const [swipeHint, setSwipeHint] = useState(false);
+  useEffect(() => {
+    if (!matchedNow || !touchUi) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    prefs.get<boolean>('swipe_hint_seen', false).then((seen) => {
+      if (seen) return;
+      prefs.set('swipe_hint_seen', true);
+      setSwipeHint(true);
+      t = setTimeout(() => setSwipeHint(false), 5000);
+    });
+    return () => { if (t) clearTimeout(t); };
+  }, [matchedNow, touchUi]);
+  const swipeStyle = { transform: [{ translateX: swipe.x }] };
+  const swipeCue = (
+    <Animated.View pointerEvents="none" style={[styles.swipeCue, {
+      opacity: swipeHint ? 1 : swipe.x.interpolate({ inputRange: [-SWIPE_DISTANCE, -10, 0], outputRange: [1, 0.3, 0], extrapolate: 'clamp' }),
+    }]}>
+      <ChevronsLeft size={18} color="#fff" /><Text style={styles.swipeCueText}>{swipeHint ? 'Swipe left to skip' : 'Next'}</Text>
+    </Animated.View>
+  );
   // Nudity protection (Premium): blur the stranger's video when nudity shows, skip if it keeps showing.
   const { me } = useAuth();
   const [nudityPref, setNudityPref] = useState(true);
@@ -357,13 +382,16 @@ export default function CallScreen() {
           <View style={[styles.splitMain, { flexDirection: wide ? 'row' : 'column' }]}>
             <View style={[styles.split, { flexDirection: wide ? 'row' : 'column' }, showChat && !wide && { flex: 0.9 }]}>
               {/* stranger */}
-              <View style={[styles.tile, !wide && { flex: 1.4 }]} testID="tile-stranger">
+              <View style={[styles.tile, !wide && { flex: 1.4 }]} testID="tile-stranger" {...swipe.panHandlers}>
                 {inCall ? (
                   <>
-                    <RemotePlaceholder />
-                    {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
+                    <Animated.View style={[StyleSheet.absoluteFill, swipeStyle]}>
+                      <RemotePlaceholder />
+                      {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
+                    </Animated.View>
                     {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
                     <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
+                    {swipeCue}
                   </>
                 ) : searchContent(!wide)}
                 <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
@@ -406,13 +434,16 @@ export default function CallScreen() {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} {...swipe.panHandlers}>
       <LinearGradient colors={gradient.call} style={StyleSheet.absoluteFill} />
       {inCall ? (
         <>
-          <RemotePlaceholder />
-          {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
-                  {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
+          <Animated.View style={[StyleSheet.absoluteFill, swipeStyle]}>
+            <RemotePlaceholder />
+            {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
+          </Animated.View>
+          {swipeCue}
+          {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
           <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.topShade} pointerEvents="none" />
           <LinearGradient colors={['transparent', 'rgba(5,12,30,0.75)']} style={styles.bottomShade} pointerEvents="none" />
         </>
@@ -497,6 +528,9 @@ const styles = StyleSheet.create({
   blurred: { filter: 'blur(36px)', transform: [{ scale: 1.15 }] } as any,
   hiddenNote: { position: 'absolute', alignSelf: 'center', top: '45%', flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, backgroundColor: 'rgba(10,22,51,0.75)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
   hiddenText: { color: '#fff', fontFamily: font.semi, fontSize: 14 },
+  // swipe left = next
+  swipeCue: { position: 'absolute', right: 16, top: '42%', flexDirection: 'row', alignItems: 'center', gap: 6, ...glass, backgroundColor: 'rgba(10,22,51,0.7)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
+  swipeCueText: { color: '#fff', fontFamily: font.semi, fontSize: 14 },
   // web split layout
   splitPage: { flex: 1, padding: 12, gap: 12 },
   splitPageWide: { padding: 12, gap: 12, width: '100%' },
