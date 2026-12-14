@@ -16,6 +16,7 @@ import { SWIPE_DISTANCE, useSwipeNext } from '@/call/useSwipeNext';
 import { isWeb, VideoView } from '@/call/rtc';
 import { NUDITY_FEATURE, nudityGuardSupported, useNudityGuard } from '@/call/nudity';
 import { NUDITY_PREF } from '@/call/nudity.shared';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { prefs } from '@/lib/storage';
 import { RemotePlaceholder } from '@/components/Illustrations';
@@ -119,6 +120,17 @@ export default function CallScreen() {
   const listRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
   const fullscreen = useFullscreen();
+  // While searching, show how many people are online (refreshed every 10 s).
+  const searchingNow = call.phase === 'searching' || call.phase === 'starting' || call.phase === 'reconnecting';
+  const [online, setOnline] = useState<number | null>(null);
+  useEffect(() => {
+    if (!searchingNow) return;
+    let alive = true;
+    const load = () => api<{ online: number }>('/online-count', { auth: false }).then((r) => alive && setOnline(r.online)).catch(() => {});
+    load();
+    const t = setInterval(load, 10000);
+    return () => { alive = false; clearInterval(t); };
+  }, [searchingNow]);
   // Swipe left on the stranger's video = Next. Shown once as a hint on phones (app and narrow web).
   const matchedNow = call.phase === 'matched' && !!call.match;
   const swipe = useSwipeNext(matchedNow && !reportOpen, () => call.next());
@@ -164,11 +176,11 @@ export default function CallScreen() {
   const partner = call.match?.partner ?? call.lastEnded?.partner ?? null;
   const partnerName = partner?.display_name || 'This person';
   const filterLabels = useMemo(() => [
-    filters.country === 'Anywhere' ? 'Anywhere' : countryName(filters.country),
+    filters.country === 'Anywhere' || call.searchInfo?.countryRelaxed ? 'Anywhere' : countryName(filters.country),
     filters.gender === 'Anywhere' || call.searchInfo?.premium === false ? 'Everyone'
       : filters.gender === 'female' ? 'Women' : filters.gender === 'male' ? 'Men' : 'Other',
     ...filters.topics.map((t) => `#${t}`),
-  ], [filters, countryName, call.searchInfo?.premium]);
+  ], [filters, countryName, call.searchInfo?.premium, call.searchInfo?.countryRelaxed]);
 
   // ---- full-screen states ---------------------------------------------------------------------------
   if (call.phase === 'no_camera') {
@@ -242,8 +254,17 @@ export default function CallScreen() {
         {call.phase === 'reconnecting' ? 'Reconnecting…' : call.phase === 'starting' ? 'Starting camera…' : 'Finding someone…'}
       </Text>
       <Text style={styles.searchSub}>
-        {call.searchInfo?.filtersIgnored ? 'The gender filter is a Premium feature, so we’re matching you with everyone.' : 'Matching you with someone online right now'}
+        {call.searchInfo?.filtersIgnored ? 'The gender filter is a Premium feature, so we’re matching you with everyone.'
+          : call.searchInfo?.countryRelaxed && filters.country !== 'Anywhere'
+            ? `No one from ${countryName(filters.country)} right now, so we’re connecting you with anyone online.`
+          : call.quiet ? 'It’s quiet right now. Stay here and we’ll connect you as soon as someone joins.'
+            : 'Matching you with someone online right now'}
       </Text>
+      {online !== null && call.phase === 'searching' ? (
+        <Text style={[styles.searchSub, { marginTop: 6, fontSize: 13 }]}>
+          {online <= 1 ? 'You’re the only one online at the moment' : `${online.toLocaleString()} people online`}
+        </Text>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: compact ? 12 : 18 }}>
         {filterLabels.map((l) => <View key={l} style={styles.glassChip}><Text style={styles.glassChipText}>{l}</Text></View>)}
       </View>

@@ -39,7 +39,9 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
   const [camOn, setCamOn] = useState(true);
   const [front, setFront] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchInfo, setSearchInfo] = useState<{ filtersIgnored: boolean; premium: boolean } | null>(null);
+  const [searchInfo, setSearchInfo] = useState<{ filtersIgnored: boolean; premium: boolean; countryRelaxed: boolean } | null>(null);
+  // The server found no one this round: we keep searching on our own, and the screen says it's quiet.
+  const [quiet, setQuiet] = useState(false);
 
   const ws = useRef<WebSocket | null>(null);
   const pc = useRef<RTCPeerConnection | null>(null);
@@ -166,14 +168,17 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
         break;
       case 'searching':
         setPhase('searching');
-        setSearchInfo({ filtersIgnored: !!msg.filters_ignored, premium: !!msg.premium });
+        setSearchInfo({ filtersIgnored: !!msg.filters_ignored, premium: !!msg.premium, countryRelaxed: !!msg.country_relaxed });
         break;
       case 'no_users_found':
-        setPhase('no_users');
+        // Don't dead-end: keep waiting for the next person to come online.
+        setQuiet(true);
+        setTimeout(() => { if (wantQueue.current && !matchRef.current) joinQueue(); }, 800);
         break;
       case 'matched': {
         const m: Match = { roomId: msg.room_id, role: msg.role, partner: msg.partner, shared: [...(msg.shared_topics || []), ...(msg.shared_interests || [])], matchedAt: Date.now() };
         matchRef.current = m;
+        setQuiet(false);
         setMatch(m);
         setMessages([]);
         setError(null);
@@ -376,7 +381,7 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
   }, [finishMatch]);
 
   return {
-    phase, setPhase, match, lastEnded, local, remote, connectedAt, messages, micOn, camOn, front, error, setError, searchInfo,
+    phase, setPhase, match, lastEnded, local, remote, connectedAt, messages, micOn, camOn, front, error, setError, searchInfo, quiet,
     start, next, joinQueue, cancelSearch, hangUp, shutdown, sendChat, toggleMic, toggleCam, flipCamera, report,
   };
 }
