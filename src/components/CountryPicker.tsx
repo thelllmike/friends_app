@@ -37,7 +37,7 @@ export function CountryPicker({ visible, value, onPick, onClose, allowAnywhere }
               accessibilityRole="button" accessibilityState={{ selected: item.code === value }}>
               <Text style={styles.code}>{item.code === 'Anywhere' ? '🌍' : item.code}</Text>
               <Text style={styles.name}>{item.name}</Text>
-              {item.code === value ? <Check size={18} color={colors.blue} /> : null}
+              {item.code === value ? <Check size={18} color={colors.accent} /> : null}
             </Pressable>
           )} />
       </SafeAreaView>

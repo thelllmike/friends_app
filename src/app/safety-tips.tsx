@@ -14,11 +14,11 @@ export default function SafetyTips() {
   return (
     <Screen>
       <SubHeader title="Safety tips" />
-      {tips === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.blue} /> : (
+      {tips === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} /> : (
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
           {tips.map((t) => (
             <View key={t.id} style={styles.card}>
-              <View style={styles.icon}><ShieldCheck size={18} color={colors.blue} /></View>
+              <View style={styles.icon}><ShieldCheck size={18} color={colors.accent} /></View>
               <View style={{ flex: 1 }}>
                 <T v="bodyStrong">{t.title}</T>
                 <T style={{ color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 }}>{t.body}</T>
@@ -34,5 +34,5 @@ export default function SafetyTips() {
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', gap: 14, backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 16 },
-  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

@@ -64,7 +64,7 @@ export function ReportSheet({ visible, name, onClose, onSubmit, sendsPicture = f
 
 const styles = StyleSheet.create({
   row: { height: 52, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.borderStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  rowOn: { borderColor: colors.blue, backgroundColor: 'rgba(24,119,242,0.05)' },
+  rowOn: { borderColor: colors.accent, backgroundColor: 'rgba(232,89,12,0.05)' },
   rowText: { fontFamily: font.medium, fontSize: 15, color: colors.text },
   block: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, marginBottom: 16, paddingHorizontal: 4 },
   err: { color: colors.danger, fontFamily: font.medium, fontSize: 13, marginBottom: 10 },

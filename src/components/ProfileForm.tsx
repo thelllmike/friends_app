@@ -111,7 +111,7 @@ export function ProfileForm({ me, submitLabel, onSaved }: { me: Me; submitLabel:
           {GENDERS.map((g) => (
             <Pressable key={g.id} onPress={() => setGender(g.id)} accessibilityRole="radio" accessibilityState={{ selected: gender === g.id }}
               style={[styles.gender, gender === g.id && styles.genderOn]}>
-              <Text style={[styles.genderText, gender === g.id && { color: colors.blue }]}>{g.label}</Text>
+              <Text style={[styles.genderText, gender === g.id && { color: colors.accent }]}>{g.label}</Text>
             </Pressable>
           ))}
         </View>
@@ -134,10 +134,10 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 24, paddingBottom: 24 },
   nameRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, marginTop: 8 },
   photo: { width: 84, height: 84, marginBottom: 0 },
-  photoEmpty: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#DCE8FF', borderWidth: 2, borderColor: colors.blue, borderStyle: 'dashed', overflow: 'hidden', alignItems: 'center' },
-  head: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(24,119,242,0.25)', marginTop: 16 },
-  body: { width: 60, height: 40, borderRadius: 30, backgroundColor: 'rgba(24,119,242,0.25)', marginTop: 6 },
-  camBadge: { position: 'absolute', right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  photoEmpty: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#DCE8FF', borderWidth: 2, borderColor: colors.accent, borderStyle: 'dashed', overflow: 'hidden', alignItems: 'center' },
+  head: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(232,89,12,0.25)', marginTop: 16 },
+  body: { width: 60, height: 40, borderRadius: 30, backgroundColor: 'rgba(232,89,12,0.25)', marginTop: 6 },
+  camBadge: { position: 'absolute', right: -2, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accent, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   row2: { flexDirection: 'row', gap: 12, marginTop: 20 },
   select: { height: 56, borderRadius: radius.input, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   cc: { fontFamily: font.semi, fontSize: 12, color: colors.muted },
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   label: { marginTop: 24, marginBottom: 10 },
   genders: { flexDirection: 'row', gap: 10 },
   gender: { flex: 1, height: 48, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  genderOn: { backgroundColor: colors.blueSoft, borderColor: colors.blueBorder },
+  genderOn: { backgroundColor: colors.accentSoft, borderColor: colors.accentBorder },
   genderText: { fontFamily: font.medium, fontSize: 15, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   err: { color: colors.danger, fontFamily: font.medium, fontSize: 12, marginTop: 6 },

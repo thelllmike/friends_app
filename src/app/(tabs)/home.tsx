@@ -59,7 +59,7 @@ export default function HomeScreen() {
           <View style={styles.ring2}><View style={styles.ring1}>
             <Pressable testID="start-chat" onPress={() => router.push('/call')} accessibilityRole="button" accessibilityLabel="Start video chat">
               {({ pressed }) => (
-                <LinearGradient colors={pressed ? ['#0B5ED7', '#0A4FB5'] : gradient.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.start, shadow.glow]}>
+                <LinearGradient colors={pressed ? ['#C2410C', '#9A3412'] : gradient.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.start, shadow.glow]}>
                   <Video size={46} color="#fff" strokeWidth={1.8} />
                   <Text style={styles.startText}>Start{'\n'}Video Chat</Text>
                 </LinearGradient>
@@ -72,7 +72,7 @@ export default function HomeScreen() {
         <View style={styles.filters}>
           <T v="caption" style={{ marginBottom: 10 }}>Match with</T>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 24 }}>
-            <Chip label="Anywhere" selected={anywhere} icon={<Globe size={15} color={anywhere ? colors.blue : colors.text} />}
+            <Chip label="Anywhere" selected={anywhere} icon={<Globe size={15} color={anywhere ? colors.accent : colors.text} />}
               onPress={() => setFilters({ ...filters, country: 'Anywhere', gender: 'Anywhere' })} />
             <Chip label={filters.country !== 'Anywhere' ? countryName(filters.country) : 'Country'}
               selected={filters.country !== 'Anywhere'} onPress={() => setCountryOpen(true)} />
@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.success },
   onlineText: { fontFamily: font.medium, fontSize: 14, color: colors.text },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24, minHeight: 360 },
-  ring2: { width: 310, height: 310, borderRadius: 155, borderWidth: 1, borderColor: 'rgba(24,119,242,0.12)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(24,119,242,0.03)' },
-  ring1: { width: 270, height: 270, borderRadius: 135, borderWidth: 1, borderColor: 'rgba(24,119,242,0.16)', alignItems: 'center', justifyContent: 'center' },
+  ring2: { width: 310, height: 310, borderRadius: 155, borderWidth: 1, borderColor: 'rgba(232,89,12,0.12)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(232,89,12,0.03)' },
+  ring1: { width: 270, height: 270, borderRadius: 135, borderWidth: 1, borderColor: 'rgba(232,89,12,0.16)', alignItems: 'center', justifyContent: 'center' },
   start: { width: 220, height: 220, borderRadius: 110, alignItems: 'center', justifyContent: 'center', gap: 10 },
   startText: { color: '#fff', fontFamily: font.display, fontSize: 22, lineHeight: 26, textAlign: 'center' },
   filters: { paddingLeft: 24, paddingBottom: 16 },

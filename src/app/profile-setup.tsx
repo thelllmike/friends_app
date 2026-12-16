@@ -43,5 +43,5 @@ export default function ProfileSetup() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 24, paddingTop: 8 },
   track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.surface2, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 3, backgroundColor: colors.blue },
+  fill: { height: '100%', borderRadius: 3, backgroundColor: colors.accent },
 });

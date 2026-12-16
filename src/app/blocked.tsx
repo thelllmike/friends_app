@@ -24,7 +24,7 @@ export default function BlockedUsers() {
   return (
     <Screen>
       <SubHeader title="Blocked users" />
-      {list === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.blue} /> : (
+      {list === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} /> : (
         <FlatList data={list} keyExtractor={(b) => b.user_id} contentContainerStyle={{ padding: 20, gap: 10, flexGrow: 1 }}
           ListEmptyComponent={<T style={styles.empty}>You haven’t blocked anyone. Blocked people are never matched with you.</T>}
           renderItem={({ item }) => (

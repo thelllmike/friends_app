@@ -21,11 +21,11 @@ export function Row({ Icon, label, value, onPress, danger, right, testID }: {
   Icon?: React.ComponentType<{ size?: number; color?: string }>; label: string; value?: string | null; onPress?: () => void;
   danger?: boolean; right?: React.ReactNode; testID?: string;
 }) {
-  const tint = danger ? colors.danger : colors.blue;
+  const tint = danger ? colors.danger : colors.accent;
   return (
     <Pressable testID={testID} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
-      {Icon ? <View style={[styles.icon, { backgroundColor: danger ? 'rgba(229,56,79,0.10)' : colors.blueSoft }]}><Icon size={17} color={tint} /></View> : null}
+      {Icon ? <View style={[styles.icon, { backgroundColor: danger ? 'rgba(229,56,79,0.10)' : colors.accentSoft }]}><Icon size={17} color={tint} /></View> : null}
       <Text style={[styles.label, danger && { color: colors.danger }]} numberOfLines={1}>{label}</Text>
       {value ? <Text style={styles.value} numberOfLines={1}>{value}</Text> : null}
       {right ?? (onPress ? <ChevronRight size={18} color={colors.muted} /> : null)}

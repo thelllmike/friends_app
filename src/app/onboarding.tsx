@@ -37,8 +37,8 @@ function Art({ i }: { i: number }) {
     );
   }
   const rows = [
-    { Icon: Flag, text: 'Report or block anyone in one tap', tint: colors.blue, bg: colors.blueSoft },
-    { Icon: User, text: '18+ only, age confirmed at sign up', tint: colors.blue, bg: colors.blueSoft },
+    { Icon: Flag, text: 'Report or block anyone in one tap', tint: colors.accent, bg: colors.accentSoft },
+    { Icon: User, text: '18+ only, age confirmed at sign up', tint: colors.accent, bg: colors.accentSoft },
     { Icon: Lock, text: 'You control your camera and mic', tint: colors.success, bg: 'rgba(31,169,113,0.12)' },
   ];
   return (
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   text: { textAlign: 'center', color: colors.muted, marginTop: 12, fontSize: 15, lineHeight: 22, marginBottom: 8 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginVertical: 20 },
   dot: { width: 8, height: 6, borderRadius: 3, backgroundColor: '#D5DAEE' },
-  dotOn: { width: 28, backgroundColor: colors.blue },
+  dotOn: { width: 28, backgroundColor: colors.accent },
   fab: { position: 'absolute', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', ...shadow.glow },
   safeRow: {
     flexDirection: 'row', alignItems: 'center', gap: 14, width: '100%', backgroundColor: '#fff', borderRadius: 18, borderWidth: 1,

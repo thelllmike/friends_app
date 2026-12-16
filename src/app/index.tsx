@@ -42,5 +42,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   foot: { alignItems: 'center', paddingBottom: 24 },
   dots: { flexDirection: 'row', gap: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.blue },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
 });

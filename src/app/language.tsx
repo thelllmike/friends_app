@@ -22,11 +22,11 @@ export default function Language() {
   return (
     <Screen>
       <SubHeader title="Language" />
-      {langs === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.blue} /> : (
+      {langs === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} /> : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
           <Group title="App language">
             {langs.map((l) => <Row key={l} label={languageName(l)} onPress={() => pick(l)}
-              right={me?.language === l ? <Check size={18} color={colors.blue} /> : <></>} />)}
+              right={me?.language === l ? <Check size={18} color={colors.accent} /> : <></>} />)}
           </Group>
         </ScrollView>
       )}

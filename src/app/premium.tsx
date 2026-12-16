@@ -17,7 +17,7 @@ import { colors, font, gradient, shadow } from '@/lib/theme';
 type Plan = { code: string; name: string; duration_days: number; price_cents: number; currency: string; google_product_id: string | null; apple_product_id: string | null; badge: string | null };
 type Feature = { id: string; title: string; description: string };
 const FEATURE_ICONS: Record<string, { Icon: any; tint: string; bg: string }> = {
-  gender_filter: { Icon: Users, tint: colors.blue, bg: colors.blueSoft },
+  gender_filter: { Icon: Users, tint: colors.accent, bg: colors.accentSoft },
   priority_matching: { Icon: Zap, tint: colors.success, bg: 'rgba(31,169,113,0.12)' },
   nudity_protection: { Icon: EyeOff, tint: '#C2410C', bg: 'rgba(234,88,12,0.12)' },
 };
@@ -126,7 +126,7 @@ export default function Premium() {
                 );
               })}
             </View>
-          ) : error ? <T style={{ color: colors.danger, textAlign: 'center', marginTop: 24 }}>{error}</T> : <ActivityIndicator style={{ marginTop: 32 }} color={colors.blue} />
+          ) : error ? <T style={{ color: colors.danger, textAlign: 'center', marginTop: 24 }}>{error}</T> : <ActivityIndicator style={{ marginTop: 32 }} color={colors.accent} />
         ) : null}
       </ScrollView>
 
@@ -158,12 +158,12 @@ const styles = StyleSheet.create({
   fIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   plans: { flexDirection: 'row', gap: 10, marginTop: 24 },
   plan: { flex: 1, backgroundColor: '#fff', borderRadius: 22, borderWidth: 1, borderColor: colors.border, alignItems: 'center', paddingVertical: 18, paddingHorizontal: 6, ...shadow.card, shadowOpacity: 0.05 },
-  planOn: { borderWidth: 2, borderColor: colors.blue, shadowOpacity: 0.12 },
-  badge: { position: 'absolute', top: -11, backgroundColor: colors.blue, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  planOn: { borderWidth: 2, borderColor: colors.accent, shadowOpacity: 0.12 },
+  badge: { position: 'absolute', top: -11, backgroundColor: colors.accent, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { color: '#fff', fontFamily: font.semi, fontSize: 10, letterSpacing: 0.3 },
   planLabel: { fontFamily: font.medium, fontSize: 13, color: colors.text },
   planPrice: { fontFamily: font.display, fontSize: 20, color: colors.text, marginVertical: 4 },
   planPer: { fontFamily: font.body, fontSize: 12, color: colors.muted },
   foot: { textAlign: 'center', fontFamily: font.body, fontSize: 12, color: colors.muted, marginTop: 10 },
-  link: { color: colors.blue, textDecorationLine: 'underline' },
+  link: { color: colors.accent, textDecorationLine: 'underline' },
 });

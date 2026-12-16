@@ -74,11 +74,11 @@ export default function Phone() {
                 placeholder="••••••" error={error} style={{ letterSpacing: 8, fontSize: 22, textAlign: 'center' }} accessibilityLabel="Verification code" />
               {devCode && __DEV__ ? (
                 <Pressable onPress={() => { setCode(devCode); verify(devCode); }} style={styles.dev}>
-                  <T v="caption">Dev mode code: <Text style={{ fontFamily: font.semi, color: colors.blue }}>{devCode}</Text> (tap to use)</T>
+                  <T v="caption">Dev mode code: <Text style={{ fontFamily: font.semi, color: colors.accent }}>{devCode}</Text> (tap to use)</T>
                 </Pressable>
               ) : null}
               <Pressable disabled={resendIn > 0 || busy} onPress={send} style={{ marginTop: 18 }} accessibilityRole="button">
-                <T v="caption" style={{ color: resendIn > 0 ? colors.muted : colors.blue }}>{resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}</T>
+                <T v="caption" style={{ color: resendIn > 0 ? colors.muted : colors.accent }}>{resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}</T>
               </Pressable>
             </>
           )}
@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
   top: { paddingHorizontal: 24, paddingTop: 8, height: 56, justifyContent: 'center' },
   body: { flex: 1, paddingHorizontal: 24, paddingTop: 16 },
   sub: { color: colors.muted, marginTop: 8, marginBottom: 24, fontSize: 15 },
-  link: { color: colors.blue, fontFamily: font.medium },
-  dev: { marginTop: 14, backgroundColor: colors.blueSoft, borderRadius: 12, padding: 12 },
+  link: { color: colors.accent, fontFamily: font.medium },
+  dev: { marginTop: 14, backgroundColor: colors.accentSoft, borderRadius: 12, padding: 12 },
 });
