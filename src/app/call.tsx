@@ -23,7 +23,9 @@ import { RemotePlaceholder } from '@/components/Illustrations';
 import { ReportSheet } from '@/components/ReportSheet';
 import { StateScreen } from '@/components/StateScreen';
 import { toast } from '@/components/Toast';
-import { Avatar, Button, T } from '@/components/ui';
+import { Avatar, Button, LogoMark, T } from '@/components/ui';
+import { OldTv } from '@/components/OldTv';
+import { StoreBadges } from '@/components/StoreBadges';
 import { useMatch } from '@/lib/match';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
@@ -327,7 +329,7 @@ export default function CallScreen() {
   const overlays = (
     <>
       {/* ---- partner left (17) */}
-      {call.phase === 'partner_left' ? (
+      {call.phase === 'partner_left' && !isWeb ? (
         <View style={[StyleSheet.absoluteFill, styles.leftScrim]}>
           <View style={[styles.leftCard, isWeb && { width: '100%', maxWidth: 420, alignSelf: 'center' }]}>
             <View style={styles.leftIcon}><LogOut size={26} color="#F0A030" /></View>
@@ -365,6 +367,42 @@ export default function CallScreen() {
           if (wasLive) call.joinQueue();
         }} />
     </>
+  );
+
+  // ---- web: after the partner leaves the stranger's tile turns into an old TV with static; once the user
+  // taps Stop it also offers the phone apps.
+  const tvContent = (
+    <View style={StyleSheet.absoluteFill}>
+      <OldTv />
+      <View style={styles.tvMid} accessibilityLiveRegion="polite">
+        <LogoMark size={64} />
+        <Text style={styles.tvTitle} accessibilityRole="header">{partnerName} left the chat</Text>
+        {autoNextStopped ? (
+          <>
+            <Text style={styles.searchSub}>Ready to meet someone new?</Text>
+            <View style={styles.tvButtons}>
+              <Button testID="find-next" title="Find next" onPress={call.joinQueue} style={{ minWidth: 160 }} />
+              <Button title="Back to home" kind="dark" onPress={exit} style={{ minWidth: 160 }} />
+            </View>
+            <Text style={[styles.searchSub, { marginTop: 22, marginBottom: 10, fontSize: 13 }]}>Friends on your phone</Text>
+            <StoreBadges />
+          </>
+        ) : (
+          <>
+            <View style={[styles.autoNextRow, { marginTop: 6 }]}>
+              <ActivityIndicator size="small" color="#fff" />
+              <Text style={styles.searchSub}>Finding someone new…</Text>
+            </View>
+            <Button testID="auto-next-stop" title="Stop" kind="dark" onPress={() => setAutoNextStopped(true)} style={{ minWidth: 160 }} />
+          </>
+        )}
+        {call.lastEnded ? (
+          <Pressable onPress={() => setReportOpen('ended')} style={styles.reportLink} accessibilityRole="button">
+            <Flag size={14} color="rgba(255,255,255,0.75)" /><Text style={[styles.reportLinkText, { color: 'rgba(255,255,255,0.75)' }]}>Report this user</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 
   // ---- web: stranger and you in two big tiles that fill the window (side by side on wide screens, stacked
@@ -414,7 +452,7 @@ export default function CallScreen() {
                     <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
                     {swipeCue}
                   </>
-                ) : searchContent(!wide)}
+                ) : call.phase === 'partner_left' ? tvContent : searchContent(!wide)}
                 <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
                   {partnerInfo ?? <View style={styles.tileTag}><Text style={styles.tileTagText}>Stranger</Text></View>}
                   {fsButton}
@@ -517,6 +555,9 @@ const styles = StyleSheet.create({
   selfTile: { position: 'absolute', top: 120, right: 16, width: 104, height: 148, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: '#1B2C5A', zIndex: 2 },
   selfTileSearching: { top: 120, width: 84, height: 120, opacity: 0.9 },
   youLabel: { position: 'absolute', bottom: 6, alignSelf: 'center', color: '#fff', fontFamily: font.semi, fontSize: 12, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
+  tvMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 8 },
+  tvTitle: { color: '#fff', fontFamily: font.display, fontSize: 22, textAlign: 'center', marginTop: 10 },
+  tvButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 10 },
   searchMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   pulseWrap: { width: 220, height: 220, alignItems: 'center', justifyContent: 'center', marginBottom: 36 },
   pulseRing: { position: 'absolute', width: 160, height: 160, borderRadius: 80, borderWidth: 1.5, borderColor: 'rgba(90,160,255,0.8)' },

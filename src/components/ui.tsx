@@ -141,18 +141,12 @@ export function Radio({ selected }: { selected: boolean }) {
 }
 
 // ---- brand -------------------------------------------------------------------------------------------
+const LOGO_MARK = require('../../assets/logo-mark.png');
+
+/** The Friends TV logo (picture only; the word "Friends" is set next to it in text). */
 export function LogoMark({ size = 56 }: { size?: number }) {
-  const r = size * 0.28;
-  const ring = size * 0.2;
-  return (
-    <LinearGradient colors={gradient.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={[{ width: size, height: size, borderRadius: r, alignItems: 'center', justifyContent: 'center' }, shadow.glow]}>
-      <View style={{ flexDirection: 'row' }}>
-        <View style={{ width: ring * 1.6, height: ring * 1.6, borderRadius: ring, borderWidth: size * 0.055, borderColor: '#fff' }} />
-        <View style={{ width: ring * 1.6, height: ring * 1.6, borderRadius: ring, borderWidth: size * 0.055, borderColor: '#fff', marginLeft: -ring * 0.55 }} />
-      </View>
-    </LinearGradient>
-  );
+  return <Image source={LOGO_MARK} style={{ width: size, height: size }} resizeMode="contain"
+    accessibilityRole="image" accessibilityLabel="Friends logo" />;
 }
 
 export function Avatar({ name, uri, size = 48, bg = colors.blue }: { name?: string | null; uri?: string | null; size?: number; bg?: string }) {
