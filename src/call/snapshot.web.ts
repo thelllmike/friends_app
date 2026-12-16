@@ -7,7 +7,7 @@ const EVERY_MS = 2000;
 
 export const snapshotSupported = true;
 
-export function useLastFrame(stream: MediaStream | null): () => string | null {
+export function useLastFrame(stream: MediaStream | null): () => Promise<string | null> {
   const video = useRef<HTMLVideoElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const has = useRef(false);
@@ -35,7 +35,7 @@ export function useLastFrame(stream: MediaStream | null): () => string | null {
   }, [stream, draw]);
 
   /** A fresh still while the video is live, else the last one; JPEG data URL or null. */
-  return useCallback(() => {
+  return useCallback(async () => {
     draw();
     if (!has.current || !canvas.current) return null;
     try { return canvas.current.toDataURL('image/jpeg', 0.8); } catch { return null; }

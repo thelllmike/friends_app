@@ -4,6 +4,35 @@ The Android / iOS app for the self-hosted Friends backend in the folder above.
 It talks only to your own server: REST for accounts, WebSocket `/ws` for matching and chat,
 peer-to-peer WebRTC for video (relayed through your coturn when needed). No Supabase/Firebase/Agora/Twilio.
 
+## How it works
+
+Diagrams of the whole system (matchmaking, calls, reports and the nudity check, admin, payments, deploys):
+[backend repo → docs/ARCHITECTURE.md](https://github.com/thelllmike/friends_app_backend/blob/auto-next/docs/ARCHITECTURE.md).
+
+The app's own code:
+
+```mermaid
+flowchart TD
+  subgraph Screens["src/app (Expo Router screens)"]
+    LOGIN["login"] --> HOME["(tabs)/home<br/>filters, keywords, Start"]
+    HOME --> CALL["call<br/>video tiles, chat, swipe to skip,<br/>report, old-TV screen (web)"]
+    HOME --> PROFILE["(tabs)/profile, premium, chats"]
+  end
+  CALL --> USECALL["call/useCall.ts<br/>WebSocket + WebRTC state machine"]
+  USECALL --> RTC["call/rtc (.tsx native / .web.tsx)<br/>camera, peer connection, video view"]
+  CALL --> SNAP["call/snapshot (.ts native / .web.ts)<br/>still for nudity reports"]
+  SNAP --> PATCH["patches/react-native-webrtc<br/>native frame grab (iOS + Android)"]
+  CALL --> GUARD["call/nudity.web.ts<br/>optional blur in the browser"]
+  USECALL & HOME & PROFILE --> APILIB["lib/api.ts, lib/auth.tsx<br/>tokens, REST calls"]
+  APILIB --> SERVER["Friends server"]
+  USECALL --> SERVER
+```
+
+Nudity reports on iPhone/Android: when Report is pressed, `src/call/snapshot.ts` asks the native code
+(added to react-native-webrtc by `patches/react-native-webrtc+155.0.1.patch`) for the next frame of the
+partner's video. It comes back as one upright JPEG (max 640 px) and is sent with the report; the server
+checks it with NudeNet. Nothing runs during normal calls.
+
 ## Run it locally
 
 ```bash

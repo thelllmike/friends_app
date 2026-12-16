@@ -111,7 +111,8 @@ export default function CallScreen() {
   const lastFrame = useLastFrame(call.phase === 'matched' ? call.remote : null);
   const [reportFrame, setReportFrame] = useState<string | null>(null);
   const setReportOpen = (v: null | 'live' | 'ended') => {
-    setReportFrame(v ? lastFrame() : null);
+    setReportFrame(null);
+    if (v) lastFrame().then(setReportFrame); // web: instant; phone: the next video frame (milliseconds)
     setReportOpenState(v);
   };
   // When the partner skips/leaves, search again automatically after a short pause, unless the user
