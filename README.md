@@ -7,7 +7,7 @@ peer-to-peer WebRTC for video (relayed through your coturn when needed). No Supa
 ## How it works
 
 Diagrams of the whole system (matchmaking, calls, reports and the nudity check, admin, payments, deploys):
-[backend repo → docs/ARCHITECTURE.md](https://github.com/thelllmike/friends_app_backend/blob/auto-next/docs/ARCHITECTURE.md).
+[backend repo → docs/ARCHITECTURE.md](https://github.com/thelllmike/friends_app_backend/blob/main/docs/ARCHITECTURE.md).
 
 The app's own code:
 
