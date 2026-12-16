@@ -1,6 +1,7 @@
 // Session state: tokens + current user. Screens read it with useAuth().
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, AuthOut, Me, tokens } from './api';
+import { forgetPushToken, syncPush } from './push';
 import { prefs } from './storage';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
@@ -22,6 +23,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const reset = useCallback(async () => {
     await tokens.clear();
+    await prefs.del('online_alerts'); // the next account on this phone is asked again
     await prefs.del('recent_people');
     setMe(null);
     setStatus('signedOut');
@@ -44,6 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [reset]);
 
+  useEffect(() => { if (status === 'signedIn') syncPush(); }, [status]);
+
   const setSession = useCallback(async (a: AuthOut) => {
     await tokens.save(a.access_token, a.refresh_token);
     setMe(a.user);
@@ -56,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const rt = await tokens.refreshToken();
+    await forgetPushToken();
     try { if (rt) await api('/auth/logout', { method: 'POST', body: { refresh_token: rt } }); } catch { /* still sign out locally */ }
     await reset();
   }, [reset]);

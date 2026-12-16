@@ -176,6 +176,8 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
         setTimeout(() => { if (wantQueue.current && !matchRef.current) joinQueue(); }, 800);
         break;
       case 'matched': {
+        // The user pressed Stop (or hung up) while the server was pairing them: don't start a call.
+        if (!wantQueue.current) { send({ type: 'leave' }); break; }
         const m: Match = { roomId: msg.room_id, role: msg.role, partner: msg.partner, shared: [...(msg.shared_topics || []), ...(msg.shared_interests || [])], matchedAt: Date.now() };
         matchRef.current = m;
         setQuiet(false);

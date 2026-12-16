@@ -1,9 +1,8 @@
-// Login / Sign up (design 05): Google, Apple, phone (web: Google only); 18+ and Terms consent required.
+// Login / Sign up (design 05): Google and Apple (web: Google only); 18+ and Terms consent required.
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Smartphone } from 'lucide-react-native';
 import { Button, Checkbox, LogoMark, Screen, T } from '@/components/ui';
 import { GoogleWebButton } from '@/components/GoogleWebButton';
 import { toast } from '@/components/Toast';
@@ -65,8 +64,6 @@ export default function Login() {
     } finally { setBusy(null); }
   };
 
-  const phone = () => { if (!needConsent()) router.push('/phone'); };
-
   return (
     <Screen style={isWeb ? styles.webCol : undefined}>
       {/* web: one centered column (phone-width on big screens), vertically centered */}
@@ -92,10 +89,6 @@ export default function Login() {
             buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
             cornerRadius={22} style={{ width: '100%', height: 56, opacity: busy === 'apple' ? 0.6 : 1 }}
             onPress={apple} />
-        ) : null}
-        {!isWeb ? (
-          <Button kind="secondary" title="Continue with phone number" onPress={phone} testID="login-phone"
-            icon={<Smartphone size={20} color={colors.text} />} />
         ) : null}
         {isWeb && !googleAvailable ? (
           <Text style={styles.error}>Sign-in is not available right now. Please try again later.</Text>

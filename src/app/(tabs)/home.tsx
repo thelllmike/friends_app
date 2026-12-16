@@ -1,9 +1,9 @@
 // Home (design 07): online count, big Start button, "Match with" filters, search keywords.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Crown, Globe, Video } from 'lucide-react-native';
+import { Bell, Crown, Globe, Video } from 'lucide-react-native';
 import { Chip, LogoMark, Screen, T } from '@/components/ui';
 import { CountryPicker } from '@/components/CountryPicker';
 import { Sheet } from '@/components/Sheet';
@@ -11,6 +11,8 @@ import { TopicPicker } from '@/components/TopicPicker';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useMatch } from '@/lib/match';
+import { ONLINE_ALERTS_PREF, pushSupported, turnOnOnlineAlerts } from '@/lib/push';
+import { prefs } from '@/lib/storage';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
 const GENDER_OPTS = [{ id: 'Anywhere', label: 'Everyone' }, { id: 'female', label: 'Women' }, { id: 'male', label: 'Men' }, { id: 'other', label: 'Other' }];
@@ -23,6 +25,16 @@ export default function HomeScreen() {
   const [countryOpen, setCountryOpen] = useState(false);
   const [genderOpen, setGenderOpen] = useState(false);
   const premium = !!me?.is_premium;
+  // Ask once (on phones) whether they want a heads-up when lots of people are online.
+  const [askAlerts, setAskAlerts] = useState(false);
+  useEffect(() => {
+    if (pushSupported) prefs.get<string | null>(ONLINE_ALERTS_PREF, null).then((v) => setAskAlerts(v === null));
+  }, []);
+  const answerAlerts = async (yes: boolean) => {
+    setAskAlerts(false);
+    if (yes) await turnOnOnlineAlerts();
+    else await prefs.set(ONLINE_ALERTS_PREF, 'off');
+  };
 
   useFocusEffect(useCallback(() => {
     let alive = true;
@@ -54,6 +66,20 @@ export default function HomeScreen() {
           <View style={styles.dot} />
           <Text style={styles.onlineText}>{online === null ? 'Checking who\'s online…' : `${online.toLocaleString()} ${online === 1 ? 'person' : 'people'} online`}</Text>
         </View>
+
+        {askAlerts ? (
+          <View style={styles.alertCard} testID="online-alerts-card">
+            <View style={styles.alertIcon}><Bell size={20} color={colors.accent} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.alertTitle}>Know when people are online?</Text>
+              <Text style={styles.alertText}>We’ll let you know when lots of people are on, at most once a day. Turn it off any time in Profile.</Text>
+              <View style={styles.alertButtons}>
+                <Pressable onPress={() => answerAlerts(true)} accessibilityRole="button" style={styles.alertYes}><Text style={styles.alertYesText}>Turn on</Text></Pressable>
+                <Pressable onPress={() => answerAlerts(false)} accessibilityRole="button" style={styles.alertNo}><Text style={styles.alertNoText}>Not now</Text></Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.center}>
           <View style={styles.ring2}><View style={styles.ring1}>
@@ -113,5 +139,14 @@ const styles = StyleSheet.create({
   start: { width: 220, height: 220, borderRadius: 110, alignItems: 'center', justifyContent: 'center', gap: 10 },
   startText: { color: '#fff', fontFamily: font.display, fontSize: 22, lineHeight: 26, textAlign: 'center' },
   filters: { paddingLeft: 24, paddingBottom: 16 },
+  alertCard: { flexDirection: 'row', gap: 12, marginHorizontal: 24, marginTop: 16, padding: 14, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.accentBorder },
+  alertIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  alertTitle: { fontFamily: font.semi, fontSize: 15, color: colors.text },
+  alertText: { fontFamily: font.body, fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
+  alertButtons: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  alertYes: { backgroundColor: colors.accent, borderRadius: 16, paddingHorizontal: 16, height: 34, justifyContent: 'center' },
+  alertYesText: { color: '#fff', fontFamily: font.semi, fontSize: 14 },
+  alertNo: { borderRadius: 16, paddingHorizontal: 12, height: 34, justifyContent: 'center' },
+  alertNoText: { color: colors.muted, fontFamily: font.medium, fontSize: 14 },
   freeNote: { color: colors.success, fontFamily: font.medium, fontSize: 13, marginTop: 10 },
 });
