@@ -16,13 +16,17 @@ import { SWIPE_DISTANCE, useSwipeNext } from '@/call/useSwipeNext';
 import { isWeb, VideoView } from '@/call/rtc';
 import { NUDITY_FEATURE, nudityGuardSupported, useNudityGuard } from '@/call/nudity';
 import { NUDITY_PREF } from '@/call/nudity.shared';
+import { snapshotSupported, useLastFrame } from '@/call/snapshot';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { prefs } from '@/lib/storage';
 import { RemotePlaceholder } from '@/components/Illustrations';
 import { ReportSheet } from '@/components/ReportSheet';
 import { StateScreen } from '@/components/StateScreen';
 import { toast } from '@/components/Toast';
-import { Avatar, Button, T } from '@/components/ui';
+import { Avatar, Button, LogoMark, T } from '@/components/ui';
+import { OldTv } from '@/components/OldTv';
+import { StoreBadges } from '@/components/StoreBadges';
 import { useMatch } from '@/lib/match';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
@@ -102,7 +106,15 @@ export default function CallScreen() {
   });
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const [reportOpen, setReportOpen] = useState<null | 'live' | 'ended'>(null);
+  const [reportOpen, setReportOpenState] = useState<null | 'live' | 'ended'>(null);
+  // Still of the stranger's video, taken when the report sheet opens; sent only with a nudity report.
+  const lastFrame = useLastFrame(call.phase === 'matched' ? call.remote : null);
+  const [reportFrame, setReportFrame] = useState<string | null>(null);
+  const setReportOpen = (v: null | 'live' | 'ended') => {
+    setReportFrame(null);
+    if (v) lastFrame().then(setReportFrame); // web: instant; phone: the next video frame (milliseconds)
+    setReportOpenState(v);
+  };
   // When the partner skips/leaves, search again automatically after a short pause, unless the user
   // tapped Stop or is filling in a report (it resumes when the report sheet closes).
   // Stop applies to this one ended call (keyed by its room), so the next one auto-advances again.
@@ -119,6 +131,17 @@ export default function CallScreen() {
   const listRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
   const fullscreen = useFullscreen();
+  // While searching, show how many people are online (refreshed every 10 s).
+  const searchingNow = call.phase === 'searching' || call.phase === 'starting' || call.phase === 'reconnecting';
+  const [online, setOnline] = useState<number | null>(null);
+  useEffect(() => {
+    if (!searchingNow) return;
+    let alive = true;
+    const load = () => api<{ online: number }>('/online-count', { auth: false }).then((r) => alive && setOnline(r.online)).catch(() => {});
+    load();
+    const t = setInterval(load, 10000);
+    return () => { alive = false; clearInterval(t); };
+  }, [searchingNow]);
   // Swipe left on the stranger's video = Next. Shown once as a hint on phones (app and narrow web).
   const matchedNow = call.phase === 'matched' && !!call.match;
   const swipe = useSwipeNext(matchedNow && !reportOpen, () => call.next());
@@ -164,11 +187,11 @@ export default function CallScreen() {
   const partner = call.match?.partner ?? call.lastEnded?.partner ?? null;
   const partnerName = partner?.display_name || 'This person';
   const filterLabels = useMemo(() => [
-    filters.country === 'Anywhere' ? 'Anywhere' : countryName(filters.country),
+    filters.country === 'Anywhere' || call.searchInfo?.countryRelaxed ? 'Anywhere' : countryName(filters.country),
     filters.gender === 'Anywhere' || call.searchInfo?.premium === false ? 'Everyone'
       : filters.gender === 'female' ? 'Women' : filters.gender === 'male' ? 'Men' : 'Other',
     ...filters.topics.map((t) => `#${t}`),
-  ], [filters, countryName, call.searchInfo?.premium]);
+  ], [filters, countryName, call.searchInfo?.premium, call.searchInfo?.countryRelaxed]);
 
   // ---- full-screen states ---------------------------------------------------------------------------
   if (call.phase === 'no_camera') {
@@ -242,8 +265,17 @@ export default function CallScreen() {
         {call.phase === 'reconnecting' ? 'Reconnecting…' : call.phase === 'starting' ? 'Starting camera…' : 'Finding someone…'}
       </Text>
       <Text style={styles.searchSub}>
-        {call.searchInfo?.filtersIgnored ? 'The gender filter is a Premium feature, so we’re matching you with everyone.' : 'Matching you with someone online right now'}
+        {call.searchInfo?.filtersIgnored ? 'The gender filter is a Premium feature, so we’re matching you with everyone.'
+          : call.searchInfo?.countryRelaxed && filters.country !== 'Anywhere'
+            ? `No one from ${countryName(filters.country)} right now, so we’re connecting you with anyone online.`
+          : call.quiet ? 'It’s quiet right now. Stay here and we’ll connect you as soon as someone joins.'
+            : 'Matching you with someone online right now'}
       </Text>
+      {online !== null && call.phase === 'searching' ? (
+        <Text style={[styles.searchSub, { marginTop: 6, fontSize: 13 }]}>
+          {online <= 1 ? 'You’re the only one online at the moment' : `${online.toLocaleString()} people online`}
+        </Text>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: compact ? 12 : 18 }}>
         {filterLabels.map((l) => <View key={l} style={styles.glassChip}><Text style={styles.glassChipText}>{l}</Text></View>)}
       </View>
@@ -306,7 +338,7 @@ export default function CallScreen() {
   const overlays = (
     <>
       {/* ---- partner left (17) */}
-      {call.phase === 'partner_left' ? (
+      {call.phase === 'partner_left' && !isWeb ? (
         <View style={[StyleSheet.absoluteFill, styles.leftScrim]}>
           <View style={[styles.leftCard, isWeb && { width: '100%', maxWidth: 420, alignSelf: 'center' }]}>
             <View style={styles.leftIcon}><LogOut size={26} color="#F0A030" /></View>
@@ -336,14 +368,52 @@ export default function CallScreen() {
       ) : null}
 
       <ReportSheet visible={!!reportOpen} name={partnerName} onClose={() => setReportOpen(null)}
+        sendsPicture={snapshotSupported && !!reportFrame}
         onSubmit={async (reason, block) => {
           const wasLive = reportOpen === 'live';
-          await call.report(reason, block, wasLive ? undefined : call.lastEnded?.roomId);
+          await call.report(reason, block, wasLive ? undefined : call.lastEnded?.roomId,
+            reason === 'nudity_or_sexual' ? reportFrame : null);
           setReportOpen(null);
           toast(block ? 'Reported and blocked. Thanks for keeping Friends safe.' : 'Thanks, we’ll review your report.');
           if (wasLive) call.joinQueue();
         }} />
     </>
+  );
+
+  // ---- web: after the partner leaves the stranger's tile turns into an old TV with static; once the user
+  // taps Stop it also offers the phone apps.
+  const tvContent = (
+    <View style={StyleSheet.absoluteFill}>
+      <OldTv />
+      <View style={styles.tvMid} accessibilityLiveRegion="polite">
+        <LogoMark size={64} />
+        <Text style={styles.tvTitle} accessibilityRole="header">{partnerName} left the chat</Text>
+        {autoNextStopped ? (
+          <>
+            <Text style={styles.searchSub}>Ready to meet someone new?</Text>
+            <View style={styles.tvButtons}>
+              <Button testID="find-next" title="Find next" onPress={call.joinQueue} style={{ minWidth: 160 }} />
+              <Button title="Back to home" kind="dark" onPress={exit} style={{ minWidth: 160 }} />
+            </View>
+            <Text style={[styles.searchSub, { marginTop: 22, marginBottom: 10, fontSize: 13 }]}>Friends on your phone</Text>
+            <StoreBadges />
+          </>
+        ) : (
+          <>
+            <View style={[styles.autoNextRow, { marginTop: 6 }]}>
+              <ActivityIndicator size="small" color="#fff" />
+              <Text style={styles.searchSub}>Finding someone new…</Text>
+            </View>
+            <Button testID="auto-next-stop" title="Stop" kind="dark" onPress={() => setAutoNextStopped(true)} style={{ minWidth: 160 }} />
+          </>
+        )}
+        {call.lastEnded ? (
+          <Pressable onPress={() => setReportOpen('ended')} style={styles.reportLink} accessibilityRole="button">
+            <Flag size={14} color="rgba(255,255,255,0.75)" /><Text style={[styles.reportLinkText, { color: 'rgba(255,255,255,0.75)' }]}>Report this user</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 
   // ---- web: stranger and you in two big tiles that fill the window (side by side on wide screens, stacked
@@ -393,7 +463,7 @@ export default function CallScreen() {
                     <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
                     {swipeCue}
                   </>
-                ) : searchContent(!wide)}
+                ) : call.phase === 'partner_left' ? tvContent : searchContent(!wide)}
                 <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
                   {partnerInfo ?? <View style={styles.tileTag}><Text style={styles.tileTagText}>Stranger</Text></View>}
                   {fsButton}
@@ -496,6 +566,9 @@ const styles = StyleSheet.create({
   selfTile: { position: 'absolute', top: 120, right: 16, width: 104, height: 148, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: '#1B2C5A', zIndex: 2 },
   selfTileSearching: { top: 120, width: 84, height: 120, opacity: 0.9 },
   youLabel: { position: 'absolute', bottom: 6, alignSelf: 'center', color: '#fff', fontFamily: font.semi, fontSize: 12, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
+  tvMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 8 },
+  tvTitle: { color: '#fff', fontFamily: font.display, fontSize: 22, textAlign: 'center', marginTop: 10 },
+  tvButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 10 },
   searchMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   pulseWrap: { width: 220, height: 220, alignItems: 'center', justifyContent: 'center', marginBottom: 36 },
   pulseRing: { position: 'absolute', width: 160, height: 160, borderRadius: 80, borderWidth: 1.5, borderColor: 'rgba(90,160,255,0.8)' },

@@ -13,8 +13,9 @@ export const REASONS = [
   { id: 'other', label: 'Other' },
 ];
 
-export function ReportSheet({ visible, name, onClose, onSubmit }: {
+export function ReportSheet({ visible, name, onClose, onSubmit, sendsPicture = false }: {
   visible: boolean; name: string; onClose: () => void; onSubmit: (reason: string, block: boolean) => Promise<void>;
+  sendsPicture?: boolean; // a still of their video goes with a nudity report
 }) {
   const [reason, setReason] = useState<string | null>(null);
   const [block, setBlock] = useState(true);
@@ -42,6 +43,11 @@ export function ReportSheet({ visible, name, onClose, onSubmit }: {
           </Pressable>
         ))}
       </View>
+      {sendsPicture && reason === 'nudity_or_sexual' ? (
+        <T v="caption" style={{ fontSize: 12, marginTop: 10 }} accessibilityLiveRegion="polite">
+          A still picture of {name}’s video is sent with this report so we can check it. Only our safety team can see it, and it’s deleted within 30 days.
+        </T>
+      ) : null}
       <View style={styles.block}>
         <View style={{ flex: 1 }}>
           <T v="bodyStrong">Block this user</T>

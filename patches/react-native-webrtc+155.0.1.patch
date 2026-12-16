@@ -1,0 +1,248 @@
+diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/FrameCapture.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/FrameCapture.java
+new file mode 100644
+index 0000000..7b0a2a2
+--- /dev/null
++++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/FrameCapture.java
+@@ -0,0 +1,64 @@
++package com.oney.WebRTCModule;
++
++import android.graphics.Bitmap;
++import android.util.Base64;
++
++import org.webrtc.VideoFrame;
++
++import java.io.ByteArrayOutputStream;
++import java.nio.ByteBuffer;
++
++/**
++ * Friends: turns one WebRTC video frame into an upright, downscaled JPEG (base64), used to attach a
++ * still of the other person's video to a nudity report.
++ */
++final class FrameCapture {
++    private FrameCapture() {}
++
++    static String toJpegBase64(VideoFrame frame, int maxSide) {
++        VideoFrame.I420Buffer i420 = frame.getBuffer().toI420();
++        try {
++            int srcW = i420.getWidth(), srcH = i420.getHeight();
++            int rot = ((frame.getRotation() % 360) + 360) % 360;
++            boolean swap = rot == 90 || rot == 270;
++            int rw = swap ? srcH : srcW, rh = swap ? srcW : srcH;
++            double k = Math.min(1.0, (double) maxSide / Math.max(rw, rh));
++            int ow = Math.max(2, (int) Math.round(rw * k)), oh = Math.max(2, (int) Math.round(rh * k));
++
++            ByteBuffer y = i420.getDataY(), u = i420.getDataU(), v = i420.getDataV();
++            int sy = i420.getStrideY(), su = i420.getStrideU(), sv = i420.getStrideV();
++            int[] px = new int[ow * oh];
++            for (int oy = 0; oy < oh; oy++) {
++                int ry = Math.min(rh - 1, (int) (oy / k));
++                for (int ox = 0; ox < ow; ox++) {
++                    int rx = Math.min(rw - 1, (int) (ox / k));
++                    int x, yy;
++                    switch (rot) {
++                        case 90: x = ry; yy = srcH - 1 - rx; break;
++                        case 180: x = srcW - 1 - rx; yy = srcH - 1 - ry; break;
++                        case 270: x = srcW - 1 - ry; yy = rx; break;
++                        default: x = rx; yy = ry;
++                    }
++                    int c = (y.get(yy * sy + x) & 0xff) - 16;
++                    int d = (u.get((yy >> 1) * su + (x >> 1)) & 0xff) - 128;
++                    int e = (v.get((yy >> 1) * sv + (x >> 1)) & 0xff) - 128;
++                    int r = clamp((298 * c + 409 * e + 128) >> 8);
++                    int g = clamp((298 * c - 100 * d - 208 * e + 128) >> 8);
++                    int b = clamp((298 * c + 516 * d + 128) >> 8);
++                    px[oy * ow + ox] = 0xff000000 | (r << 16) | (g << 8) | b;
++                }
++            }
++            Bitmap bmp = Bitmap.createBitmap(px, ow, oh, Bitmap.Config.ARGB_8888);
++            ByteArrayOutputStream out = new ByteArrayOutputStream();
++            bmp.compress(Bitmap.CompressFormat.JPEG, 80, out);
++            bmp.recycle();
++            return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
++        } finally {
++            i420.release();
++        }
++    }
++
++    private static int clamp(int x) {
++        return x < 0 ? 0 : (x > 255 ? 255 : x);
++    }
++}
+diff --git a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
+index d3bfe07..e296f70 100644
+--- a/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
++++ b/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/WebRTCModule.java
+@@ -900,6 +900,43 @@ public class WebRTCModule extends ReactContextBaseJavaModule {
+         });
+     }
+ 
++    /** Friends: one still of a (remote) video track as a JPEG base64 string, or null if no frame came in 3 s. */
++    @ReactMethod
++    public void mediaStreamTrackCaptureFrame(int pcId, String id, int maxSide, Promise promise) {
++        ThreadUtils.runOnExecutor(() -> {
++            MediaStreamTrack track = getTrack(pcId, id);
++            if (!(track instanceof VideoTrack)) {
++                promise.reject("E_NO_TRACK", "mediaStreamTrackCaptureFrame() could not find video track " + id);
++                return;
++            }
++            VideoTrack videoTrack = (VideoTrack) track;
++            java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean(false);
++            VideoSink[] sink = new VideoSink[1];
++            sink[0] = frame -> {
++                if (!done.compareAndSet(false, true)) return;
++                frame.retain();
++                ThreadUtils.runOnExecutor(() -> {
++                    try { videoTrack.removeSink(sink[0]); } catch (Exception ignored) {}
++                    try {
++                        promise.resolve(FrameCapture.toJpegBase64(frame, maxSide));
++                    } catch (Exception e) {
++                        promise.reject("E_ENCODE", e);
++                    } finally {
++                        frame.release();
++                    }
++                });
++            };
++            videoTrack.addSink(sink[0]);
++            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
++                if (!done.compareAndSet(false, true)) return;
++                ThreadUtils.runOnExecutor(() -> {
++                    try { videoTrack.removeSink(sink[0]); } catch (Exception ignored) {}
++                    promise.resolve(null);
++                });
++            }, 3000);
++        });
++    }
++
+     @ReactMethod
+     public void mediaStreamTrackApplyConstraints(String id, ReadableMap constraints, Promise promise) {
+         ThreadUtils.runOnExecutor(() -> {
+diff --git a/node_modules/react-native-webrtc/ios/RCTWebRTC/WebRTCModule+RTCMediaStream.m b/node_modules/react-native-webrtc/ios/RCTWebRTC/WebRTCModule+RTCMediaStream.m
+index d2078d2..b71d771 100644
+--- a/node_modules/react-native-webrtc/ios/RCTWebRTC/WebRTCModule+RTCMediaStream.m
++++ b/node_modules/react-native-webrtc/ios/RCTWebRTC/WebRTCModule+RTCMediaStream.m
+@@ -15,6 +15,81 @@
+ #import "ScreenCapturer.h"
+ #import "TrackCapturerEventsEmitter.h"
+ #import "VideoCaptureController.h"
++#import <UIKit/UIKit.h>
++#import <WebRTC/WebRTC.h>
++
++// Friends: grabs the next frame of a video track, for a still attached to a nudity report.
++@interface FriendsFrameGrabber : NSObject<RTCVideoRenderer>
++@property(nonatomic, copy, nullable) void (^onFrame)(RTC_OBJC_TYPE(RTCVideoFrame) *frame);
++@end
++
++@implementation FriendsFrameGrabber
++- (void)setSize:(CGSize)size {
++}
++- (void)renderFrame:(nullable RTC_OBJC_TYPE(RTCVideoFrame) *)frame {
++    if (frame == nil) return;
++    void (^cb)(RTC_OBJC_TYPE(RTCVideoFrame) *) = nil;
++    @synchronized(self) {
++        cb = self.onFrame;
++        self.onFrame = nil;
++    }
++    if (cb) cb(frame);
++}
++@end
++
++static NSMutableSet *friendsActiveGrabbers;
++
++static inline int friendsClamp(int x) { return x < 0 ? 0 : (x > 255 ? 255 : x); }
++
++/** Upright, downscaled JPEG (base64) of one frame. */
++static NSString *friendsJpegBase64(RTC_OBJC_TYPE(RTCVideoFrame) *frame, int maxSide) {
++    id<RTCI420Buffer> i420 = [frame.buffer toI420];
++    int srcW = i420.width, srcH = i420.height;
++    int rot = (int)frame.rotation;
++    BOOL swap = rot == 90 || rot == 270;
++    int rw = swap ? srcH : srcW, rh = swap ? srcW : srcH;
++    double k = MIN(1.0, (double)maxSide / MAX(rw, rh));
++    int ow = MAX(2, (int)lround(rw * k)), oh = MAX(2, (int)lround(rh * k));
++    const uint8_t *y = i420.dataY, *u = i420.dataU, *v = i420.dataV;
++    int sy = i420.strideY, su = i420.strideU, sv = i420.strideV;
++
++    NSMutableData *rgba = [NSMutableData dataWithLength:(NSUInteger)ow * oh * 4];
++    uint8_t *px = rgba.mutableBytes;
++    for (int oy = 0; oy < oh; oy++) {
++        int ry = MIN(rh - 1, (int)(oy / k));
++        for (int ox = 0; ox < ow; ox++) {
++            int rx = MIN(rw - 1, (int)(ox / k));
++            int x, yy;
++            switch (rot) {
++                case 90: x = ry; yy = srcH - 1 - rx; break;
++                case 180: x = srcW - 1 - rx; yy = srcH - 1 - ry; break;
++                case 270: x = srcW - 1 - ry; yy = rx; break;
++                default: x = rx; yy = ry;
++            }
++            int c = y[yy * sy + x] - 16;
++            int d = u[(yy >> 1) * su + (x >> 1)] - 128;
++            int e = v[(yy >> 1) * sv + (x >> 1)] - 128;
++            uint8_t *o = px + ((size_t)oy * ow + ox) * 4;
++            o[0] = (uint8_t)friendsClamp((298 * c + 409 * e + 128) >> 8);
++            o[1] = (uint8_t)friendsClamp((298 * c - 100 * d - 208 * e + 128) >> 8);
++            o[2] = (uint8_t)friendsClamp((298 * c + 516 * d + 128) >> 8);
++            o[3] = 255;
++        }
++    }
++    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
++    CGContextRef ctx = CGBitmapContextCreate(px, ow, oh, 8, (size_t)ow * 4, cs,
++                                             kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
++    CGImageRef cg = ctx ? CGBitmapContextCreateImage(ctx) : NULL;
++    NSString *b64 = nil;
++    if (cg) {
++        NSData *jpeg = UIImageJPEGRepresentation([UIImage imageWithCGImage:cg], 0.8);
++        b64 = [jpeg base64EncodedStringWithOptions:0];
++        CGImageRelease(cg);
++    }
++    if (ctx) CGContextRelease(ctx);
++    CGColorSpaceRelease(cs);
++    return b64;
++}
+ 
+ @implementation WebRTCModule (RTCMediaStream)
+ 
+@@ -431,6 +506,43 @@ - (RTCVideoTrack *)createScreenCaptureVideoTrack {
+ #endif
+ }
+ 
++/** Friends: one still of a (remote) video track as a JPEG base64 string, or null if no frame came in 3 s. */
++RCT_EXPORT_METHOD(mediaStreamTrackCaptureFrame : (nonnull NSNumber *)pcId : (nonnull NSString *)trackID : (nonnull NSNumber *)
++                      maxSide : (RCTPromiseResolveBlock)resolve : (RCTPromiseRejectBlock)reject) {
++    RTCMediaStreamTrack *track = [self trackForId:trackID pcId:pcId];
++    if (track == nil || ![track.kind isEqualToString:@"video"]) {
++        reject(@"E_NO_TRACK", @"mediaStreamTrackCaptureFrame() could not find the video track", nil);
++        return;
++    }
++    RTCVideoTrack *videoTrack = (RTCVideoTrack *)track;
++    FriendsFrameGrabber *grabber = [FriendsFrameGrabber new];
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{ friendsActiveGrabbers = [NSMutableSet new]; });
++    @synchronized(friendsActiveGrabbers) { [friendsActiveGrabbers addObject:grabber]; }
++    dispatch_queue_t queue = self.workerQueue;
++    __block BOOL finished = NO;
++    void (^finish)(NSString *) = ^(NSString *result) {
++        dispatch_async(queue, ^{
++            if (finished) return;
++            finished = YES;
++            [videoTrack removeRenderer:grabber];
++            @synchronized(friendsActiveGrabbers) { [friendsActiveGrabbers removeObject:grabber]; }
++            resolve(result ?: (id)[NSNull null]);
++        });
++    };
++    int side = MAX(64, maxSide.intValue);
++    grabber.onFrame = ^(RTC_OBJC_TYPE(RTCVideoFrame) *frame) {
++        NSString *b64 = nil;
++        @try { b64 = friendsJpegBase64(frame, side); } @catch (NSException *e) { b64 = nil; }
++        finish(b64);
++    };
++    [videoTrack addRenderer:grabber];
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), queue, ^{
++        grabber.onFrame = nil;
++        finish(nil);
++    });
++}
++
+ RCT_EXPORT_METHOD(mediaStreamTrackApplyConstraints : (nonnull NSString *)trackID : (NSDictionary *)
+                       constraints : (RCTPromiseResolveBlock)resolve : (RCTPromiseRejectBlock)reject) {
+ #if TARGET_OS_TV
