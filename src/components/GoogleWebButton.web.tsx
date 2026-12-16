@@ -21,7 +21,7 @@ export function GoogleWebButton({ ready, busy, onBlocked, onToken, onError }: {
   return (
     <View style={styles.wrap}>
       <View ref={box} style={[styles.box, busy && { opacity: 0.4 }]} />
-      {busy ? <View style={styles.cover}><ActivityIndicator color={colors.blue} /></View> : null}
+      {busy ? <View style={styles.cover}><ActivityIndicator color={colors.accent} /></View> : null}
       {!ready && !busy ? (
         <Pressable style={styles.cover} onPress={onBlocked} accessibilityRole="button" accessibilityLabel="Continue with Google" />
       ) : null}

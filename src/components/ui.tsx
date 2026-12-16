@@ -49,7 +49,7 @@ export function Button({ title, onPress, kind = 'primary', loading, disabled, ic
         );
         if (kind === 'primary') {
           return (
-            <LinearGradient colors={pressed ? ['#0B5ED7', '#0A4FB5'] : gradient.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            <LinearGradient colors={pressed ? ['#C2410C', '#9A3412'] : gradient.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={[styles.btn, { borderRadius: radius.button }, !pressed && shadow.glow]}>{inner}</LinearGradient>
           );
         }
@@ -90,7 +90,7 @@ export function Chip({ label, selected, locked, onPress, icon, style, disabled }
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected, disabled: !!disabled }} onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && !selected && { backgroundColor: colors.surface2 }, disabled && { opacity: 0.45 }, style]}>
       {locked ? <Lock size={14} color={colors.warning} strokeWidth={2.2} /> : icon}
-      <Text style={[styles.chipText, selected && { color: colors.blue }]}>{label}</Text>
+      <Text style={[styles.chipText, selected && { color: colors.accent }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -104,7 +104,7 @@ export const Input = React.forwardRef<TextInputInstance, TextInputProps & { erro
         {label ? <T v="caption" style={{ marginBottom: 8 }}>{label}</T> : null}
         <TextInput ref={ref} placeholderTextColor="#9A9EBB" {...p}
           onFocus={(e) => { setFocused(true); p.onFocus?.(e); }} onBlur={(e) => { setFocused(false); p.onBlur?.(e); }}
-          style={[styles.input, focused && { borderColor: colors.blue, borderWidth: 1.5 }, !!error && { borderColor: colors.danger }, style]} />
+          style={[styles.input, focused && { borderColor: colors.accent, borderWidth: 1.5 }, !!error && { borderColor: colors.danger }, style]} />
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
     );
@@ -114,7 +114,7 @@ export function Toggle({ value, onChange, label, disabled }: { value: boolean; o
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }}
       onPress={() => !disabled && onChange(!value)} hitSlop={8}
-      style={[styles.toggle, { backgroundColor: value ? colors.blue : '#D9DCEC', opacity: disabled ? 0.5 : 1 }]}>
+      style={[styles.toggle, { backgroundColor: value ? colors.accent : '#D9DCEC', opacity: disabled ? 0.5 : 1 }]}>
       <View style={[styles.knob, { transform: [{ translateX: value ? 22 : 0 }] }]} />
     </Pressable>
   );
@@ -124,7 +124,7 @@ export function Checkbox({ checked, onChange, children, testID }: { checked: boo
   return (
     <Pressable testID={testID} accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)}
       style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 4 }}>
-      <View style={[styles.box, checked && { backgroundColor: colors.blue, borderColor: colors.blue }]}>
+      <View style={[styles.box, checked && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
         {checked ? <Check size={15} color="#fff" strokeWidth={3} /> : null}
       </View>
       <View style={{ flex: 1 }}>{children}</View>
@@ -134,7 +134,7 @@ export function Checkbox({ checked, onChange, children, testID }: { checked: boo
 
 export function Radio({ selected }: { selected: boolean }) {
   return (
-    <View style={[styles.radio, selected && { borderColor: colors.blue }]}>
+    <View style={[styles.radio, selected && { borderColor: colors.accent }]}>
       {selected ? <View style={styles.radioDot} /> : null}
     </View>
   );
@@ -149,7 +149,7 @@ export function LogoMark({ size = 56 }: { size?: number }) {
     accessibilityRole="image" accessibilityLabel="Friends logo" />;
 }
 
-export function Avatar({ name, uri, size = 48, bg = colors.blue }: { name?: string | null; uri?: string | null; size?: number; bg?: string }) {
+export function Avatar({ name, uri, size = 48, bg = colors.accent }: { name?: string | null; uri?: string | null; size?: number; bg?: string }) {
   if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface2 }} accessibilityIgnoresInvertColors />;
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -163,7 +163,7 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
 }
 
 export function Badge({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ backgroundColor: colors.blueSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }, style]}>{children}</View>;
 }
 
 export function Pill(props: PressableProps & { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.borderStrong,
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
-  chipOn: { backgroundColor: colors.blueSoft, borderColor: colors.blueBorder },
+  chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accentBorder },
   chipText: { fontFamily: font.medium, fontSize: 14, color: colors.text },
   input: {
     height: 56, borderRadius: radius.input, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong,
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#B7BBD3', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#B7BBD3', alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.blue },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.accent },
   card: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, ...shadow.card },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 14, height: 36, borderWidth: 1, borderColor: colors.border },
 });

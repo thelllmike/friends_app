@@ -127,6 +127,10 @@ export default function CallScreen() {
     const t = setTimeout(() => call.joinQueue(), AUTO_NEXT_MS);
     return () => clearTimeout(t);
   }, [call.phase, autoNextStopped, reportOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [stopped, setStopped] = useState(false);
+  const stoppedSearch = stopped && call.phase === 'searching';
+  const stopSearch = () => { call.cancelSearch(); setStopped(true); };
+  const startAgain = () => { setStopped(false); call.joinQueue(); };
   const seconds = useTimer(call.connectedAt);
   const listRef = useRef<FlatList>(null);
   const { width } = useWindowDimensions();
@@ -204,7 +208,7 @@ export default function CallScreen() {
           {['Camera', 'Microphone'].map((l) => (
             <View key={l} style={styles.permRow}><T v="bodyStrong">{l}</T><Text style={{ color: colors.danger, fontFamily: font.semi, fontSize: 13 }}>Off</Text></View>
           ))}
-          {!isWeb ? <Pressable onPress={call.start}><T v="caption" style={{ textAlign: 'center', color: colors.blue, marginTop: 6 }}>I’ve turned them on, try again</T></Pressable> : null}
+          {!isWeb ? <Pressable onPress={call.start}><T v="caption" style={{ textAlign: 'center', color: colors.accent, marginTop: 6 }}>I’ve turned them on, try again</T></Pressable> : null}
         </View>
       </StateScreen>
     );
@@ -255,11 +259,12 @@ export default function CallScreen() {
   );
 
   const selfVideo = call.local ? (call.camOn ? <VideoView stream={call.local} mirror={call.front} style={StyleSheet.absoluteFill} /> : (
-    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B2C5A' }]}><VideoOff size={22} color="#fff" /></View>
+    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#3A2418' }]}><VideoOff size={22} color="#fff" /></View>
   )) : null;
 
   const searchContent = (compact: boolean) => (
     <View style={styles.searchMid}>
+     <View style={styles.tvPanel}>
       {compact ? <ActivityIndicator size="large" color="#fff" style={{ marginBottom: 16 }} /> : <Pulse />}
       <Text style={[styles.searchTitle, compact && { fontSize: 20 }]} accessibilityRole="header">
         {call.phase === 'reconnecting' ? 'Reconnecting…' : call.phase === 'starting' ? 'Starting camera…' : 'Finding someone…'}
@@ -279,6 +284,7 @@ export default function CallScreen() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: compact ? 12 : 18 }}>
         {filterLabels.map((l) => <View key={l} style={styles.glassChip}><Text style={styles.glassChipText}>{l}</Text></View>)}
       </View>
+     </View>
     </View>
   );
 
@@ -308,7 +314,7 @@ export default function CallScreen() {
           <Pressable style={styles.roundGlass} onPress={() => setChatOpen(false)} accessibilityLabel="Hide chat" accessibilityRole="button"><ChevronDown size={20} color="#fff" /></Pressable>
           <TextInput testID="chat-input" value={draft} onChangeText={setDraft} placeholder="Say something nice…" placeholderTextColor="rgba(255,255,255,0.6)"
             style={styles.chatInput} maxLength={500} returnKeyType="send" onSubmitEditing={() => { call.sendChat(draft); setDraft(''); }} blurOnSubmit={false} />
-          <Pressable testID="chat-send" style={[styles.roundGlass, { backgroundColor: colors.blue, borderColor: colors.blue }]} accessibilityLabel="Send" accessibilityRole="button"
+          <Pressable testID="chat-send" style={[styles.roundGlass, { backgroundColor: colors.accent, borderColor: colors.accent }]} accessibilityLabel="Send" accessibilityRole="button"
             onPress={() => { call.sendChat(draft); setDraft(''); }}><Send size={18} color="#fff" /></Pressable>
           <Pressable style={styles.roundGlass} onPress={call.next} accessibilityLabel="Next person" accessibilityRole="button"><SkipForward size={20} color="#fff" /></Pressable>
         </View>
@@ -331,7 +337,7 @@ export default function CallScreen() {
     </View>
   ) : (
     <View style={styles.bottom}>
-      <Button title="Cancel" kind="dark" onPress={() => { call.cancelSearch(); exit(); }} style={styles.cancel} />
+      {stoppedSearch ? null : <Button testID="stop-search" title="Stop" kind="dark" onPress={stopSearch} style={styles.cancel} />}
     </View>
   );
 
@@ -352,7 +358,7 @@ export default function CallScreen() {
             ) : (
               <>
                 <View style={styles.autoNextRow} accessibilityLiveRegion="polite">
-                  <ActivityIndicator size="small" color={colors.blue} />
+                  <ActivityIndicator size="small" color={colors.accent} />
                   <T style={{ color: colors.muted, fontSize: 14 }}>Finding someone new…</T>
                 </View>
                 <Button testID="auto-next-stop" title="Stop" kind="secondary" onPress={() => setAutoNextStopped(true)} />
@@ -382,32 +388,26 @@ export default function CallScreen() {
 
   // ---- web: after the partner leaves the stranger's tile turns into an old TV with static; once the user
   // taps Stop it also offers the phone apps.
-  const tvContent = (
-    <View style={StyleSheet.absoluteFill}>
-      <OldTv />
-      <View style={styles.tvMid} accessibilityLiveRegion="polite">
+  // Stopped (by the user, or after the partner left and the user tapped Stop): the old TV with the logo,
+  // a way to start again, and on the web the App Store / Google Play badges (never inside the iOS app:
+  // Apple doesn't allow pointing to other stores).
+  const stoppedPanel = (title: string, startTestID: string, onStart: () => void, startTitle: string) => (
+    <View style={styles.tvMid} accessibilityLiveRegion="polite">
+      <View style={[styles.tvPanel, { gap: 8 }]}>
         <LogoMark size={64} />
-        <Text style={styles.tvTitle} accessibilityRole="header">{partnerName} left the chat</Text>
-        {autoNextStopped ? (
+        <Text style={styles.tvTitle} accessibilityRole="header">{title}</Text>
+        <Text style={styles.searchSub}>Ready to meet someone new?</Text>
+        <View style={styles.tvButtons}>
+          <Button testID={startTestID} title={startTitle} onPress={onStart} style={{ minWidth: 160 }} />
+          <Button title="Back to home" kind="dark" onPress={exit} style={{ minWidth: 160 }} />
+        </View>
+        {isWeb ? (
           <>
-            <Text style={styles.searchSub}>Ready to meet someone new?</Text>
-            <View style={styles.tvButtons}>
-              <Button testID="find-next" title="Find next" onPress={call.joinQueue} style={{ minWidth: 160 }} />
-              <Button title="Back to home" kind="dark" onPress={exit} style={{ minWidth: 160 }} />
-            </View>
-            <Text style={[styles.searchSub, { marginTop: 22, marginBottom: 10, fontSize: 13 }]}>Friends on your phone</Text>
+            <Text style={[styles.searchSub, { marginTop: 18, marginBottom: 6, fontSize: 13 }]}>Friends on your phone</Text>
             <StoreBadges />
           </>
-        ) : (
-          <>
-            <View style={[styles.autoNextRow, { marginTop: 6 }]}>
-              <ActivityIndicator size="small" color="#fff" />
-              <Text style={styles.searchSub}>Finding someone new…</Text>
-            </View>
-            <Button testID="auto-next-stop" title="Stop" kind="dark" onPress={() => setAutoNextStopped(true)} style={{ minWidth: 160 }} />
-          </>
-        )}
-        {call.lastEnded ? (
+        ) : null}
+        {call.phase === 'partner_left' && call.lastEnded ? (
           <Pressable onPress={() => setReportOpen('ended')} style={styles.reportLink} accessibilityRole="button">
             <Flag size={14} color="rgba(255,255,255,0.75)" /><Text style={[styles.reportLinkText, { color: 'rgba(255,255,255,0.75)' }]}>Report this user</Text>
           </Pressable>
@@ -415,6 +415,31 @@ export default function CallScreen() {
       </View>
     </View>
   );
+
+  const tvContent = (
+    <View style={StyleSheet.absoluteFill}>
+      <OldTv />
+      {autoNextStopped ? stoppedPanel(`${partnerName} left the chat`, 'find-next', call.joinQueue, 'Find next') : (
+        <View style={styles.tvMid} accessibilityLiveRegion="polite">
+          <View style={[styles.tvPanel, { gap: 8 }]}>
+            <LogoMark size={64} />
+            <Text style={styles.tvTitle} accessibilityRole="header">{partnerName} left the chat</Text>
+            <View style={[styles.autoNextRow, { marginTop: 6 }]}>
+              <ActivityIndicator size="small" color="#fff" />
+              <Text style={styles.searchSub}>Finding someone new…</Text>
+            </View>
+            <Button testID="auto-next-stop" title="Stop" kind="dark" onPress={() => setAutoNextStopped(true)} style={{ minWidth: 160 }} />
+            {call.lastEnded ? (
+              <Pressable onPress={() => setReportOpen('ended')} style={styles.reportLink} accessibilityRole="button">
+                <Flag size={14} color="rgba(255,255,255,0.75)" /><Text style={[styles.reportLinkText, { color: 'rgba(255,255,255,0.75)' }]}>Report this user</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+  const stoppedContent = stoppedPanel('You stopped searching', 'start-again', startAgain, 'Start again');
 
   // ---- web: stranger and you in two big tiles that fill the window (side by side on wide screens, stacked
   // on phones). Wide: one-row controls under the tiles, chat in a side panel so the video keeps its size.
@@ -442,7 +467,7 @@ export default function CallScreen() {
       </View>
     ) : (
       <View style={styles.wideBar}>
-        <Button title="Cancel" kind="dark" onPress={() => { call.cancelSearch(); exit(); }} style={[styles.cancel, { width: 280 }]} />
+        {stoppedSearch ? null : <Button testID="stop-search" title="Stop" kind="dark" onPress={stopSearch} style={[styles.cancel, { width: 280 }]} />}
       </View>
     );
     return (
@@ -460,10 +485,10 @@ export default function CallScreen() {
                       {call.remote ? <VideoView stream={call.remote} style={[StyleSheet.absoluteFill, blurred && styles.blurred]} /> : null}
                     </Animated.View>
                     {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
-                    <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
+                    <LinearGradient colors={['rgba(18,10,6,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
                     {swipeCue}
                   </>
-                ) : call.phase === 'partner_left' ? tvContent : searchContent(!wide)}
+                ) : call.phase === 'partner_left' ? tvContent : <><OldTv />{stoppedSearch ? stoppedContent : searchContent(!wide)}</>}
                 <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
                   {partnerInfo ?? <View style={styles.tileTag}><Text style={styles.tileTagText}>Stranger</Text></View>}
                   {fsButton}
@@ -489,7 +514,7 @@ export default function CallScreen() {
                 <View style={styles.chatBar}>
                   <TextInput testID="chat-input" value={draft} onChangeText={setDraft} placeholder="Say something nice…" placeholderTextColor="rgba(255,255,255,0.6)"
                     style={styles.chatInput} maxLength={500} returnKeyType="send" onSubmitEditing={sendDraft} blurOnSubmit={false} autoFocus />
-                  <Pressable testID="chat-send" style={[styles.roundGlass, { backgroundColor: colors.blue, borderColor: colors.blue }]} accessibilityLabel="Send" accessibilityRole="button"
+                  <Pressable testID="chat-send" style={[styles.roundGlass, { backgroundColor: colors.accent, borderColor: colors.accent }]} accessibilityLabel="Send" accessibilityRole="button"
                     onPress={sendDraft}><Send size={18} color="#fff" /></Pressable>
                 </View>
               </View>
@@ -506,6 +531,7 @@ export default function CallScreen() {
   return (
     <View style={styles.root} {...swipe.panHandlers}>
       <LinearGradient colors={gradient.call} style={StyleSheet.absoluteFill} />
+      {!inCall ? <OldTv /> : null}
       {inCall ? (
         <>
           <Animated.View style={[StyleSheet.absoluteFill, swipeStyle]}>
@@ -514,8 +540,8 @@ export default function CallScreen() {
           </Animated.View>
           {swipeCue}
           {blurred ? <View style={styles.hiddenNote} accessibilityLiveRegion="polite"><EyeOff size={18} color="#fff" /><Text style={styles.hiddenText}>Hidden: nudity detected</Text></View> : null}
-          <LinearGradient colors={['rgba(5,12,30,0.55)', 'transparent']} style={styles.topShade} pointerEvents="none" />
-          <LinearGradient colors={['transparent', 'rgba(5,12,30,0.75)']} style={styles.bottomShade} pointerEvents="none" />
+          <LinearGradient colors={['rgba(18,10,6,0.55)', 'transparent']} style={styles.topShade} pointerEvents="none" />
+          <LinearGradient colors={['transparent', 'rgba(18,10,6,0.75)']} style={styles.bottomShade} pointerEvents="none" />
         </>
       ) : null}
 
@@ -536,7 +562,7 @@ export default function CallScreen() {
           ) : null}
 
           {/* ---- middle */}
-          {!inCall ? searchContent(false) : <View style={{ flex: 1 }}>{chatList}</View>}
+          {!inCall ? (stoppedSearch ? stoppedContent : searchContent(false)) : <View style={{ flex: 1 }}>{chatList}</View>}
 
           {/* ---- bottom */}
           {bottomBar}
@@ -553,19 +579,20 @@ const styles = StyleSheet.create({
   topShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 160 },
   bottomShade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 320 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, minHeight: 56, zIndex: 3 },
-  partnerPill: { flexDirection: 'row', alignItems: 'center', gap: 10, ...glass, backgroundColor: 'rgba(10,22,51,0.55)', borderRadius: 26, paddingLeft: 5, paddingRight: 14, height: 48, maxWidth: 220 },
+  partnerPill: { flexDirection: 'row', alignItems: 'center', gap: 10, ...glass, backgroundColor: 'rgba(31,19,12,0.55)', borderRadius: 26, paddingLeft: 5, paddingRight: 14, height: 48, maxWidth: 220 },
   cc: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   ccText: { fontFamily: font.semi, fontSize: 12, color: colors.text },
   pName: { color: '#fff', fontFamily: font.semi, fontSize: 15 },
   pCountry: { color: 'rgba(255,255,255,0.75)', fontFamily: font.body, fontSize: 12 },
-  timer: { ...glass, backgroundColor: 'rgba(10,22,51,0.55)', borderRadius: 18, paddingHorizontal: 12, height: 36, justifyContent: 'center' },
+  timer: { ...glass, backgroundColor: 'rgba(31,19,12,0.55)', borderRadius: 18, paddingHorizontal: 12, height: 36, justifyContent: 'center' },
   timerText: { color: '#fff', fontFamily: font.semi, fontSize: 14, fontVariant: ['tabular-nums'] },
   camPill: { flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, borderRadius: 18, paddingHorizontal: 14, height: 36 },
   camPillText: { color: '#fff', fontFamily: font.medium, fontSize: 14 },
   roundGlass: { width: 44, height: 44, borderRadius: 22, ...glass, alignItems: 'center', justifyContent: 'center' },
-  selfTile: { position: 'absolute', top: 120, right: 16, width: 104, height: 148, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: '#1B2C5A', zIndex: 2 },
+  selfTile: { position: 'absolute', top: 120, right: 16, width: 104, height: 148, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: '#3A2418', zIndex: 2 },
   selfTileSearching: { top: 120, width: 84, height: 120, opacity: 0.9 },
   youLabel: { position: 'absolute', bottom: 6, alignSelf: 'center', color: '#fff', fontFamily: font.semi, fontSize: 12, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
+  tvPanel: { alignItems: 'center', backgroundColor: 'rgba(18,10,6,0.78)', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 22, maxWidth: 480, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   tvMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 8 },
   tvTitle: { color: '#fff', fontFamily: font.display, fontSize: 22, textAlign: 'center', marginTop: 10 },
   tvButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 10 },
@@ -579,19 +606,19 @@ const styles = StyleSheet.create({
   glassChipText: { color: '#fff', fontFamily: font.medium, fontSize: 14 },
   bottom: { paddingHorizontal: 16, paddingBottom: 8, gap: 14, zIndex: 3 },
   cancel: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 22, overflow: 'hidden' },
-  likes: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, backgroundColor: 'rgba(10,22,51,0.6)', borderRadius: 18, paddingHorizontal: 14, height: 36 },
+  likes: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, backgroundColor: 'rgba(31,19,12,0.6)', borderRadius: 18, paddingHorizontal: 14, height: 36 },
   likesText: { color: '#fff', fontFamily: font.medium, fontSize: 14 },
   ctrls: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2 },
-  ctrl: { width: 56, height: 56, borderRadius: 28, ...glass, backgroundColor: 'rgba(10,22,51,0.55)', alignItems: 'center', justifyContent: 'center' },
+  ctrl: { width: 56, height: 56, borderRadius: 28, ...glass, backgroundColor: 'rgba(31,19,12,0.55)', alignItems: 'center', justifyContent: 'center' },
   chatList: { flex: 1 },
   bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.blue, borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: 'rgba(10,22,51,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', borderBottomLeftRadius: 6 },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.accent, borderBottomRightRadius: 6 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: 'rgba(31,19,12,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', borderBottomLeftRadius: 6 },
   bubbleText: { color: '#fff', fontFamily: font.body, fontSize: 15, lineHeight: 21 },
   chatBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chatInput: { flex: 1, height: 48, borderRadius: 24, ...glass, backgroundColor: 'rgba(10,22,51,0.6)', paddingHorizontal: 16, color: '#fff', fontFamily: font.body, fontSize: 15 },
+  chatInput: { flex: 1, height: 48, borderRadius: 24, ...glass, backgroundColor: 'rgba(31,19,12,0.6)', paddingHorizontal: 16, color: '#fff', fontFamily: font.body, fontSize: 15 },
   permRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, height: 52 },
-  leftScrim: { backgroundColor: 'rgba(8,16,40,0.55)', justifyContent: 'center', paddingHorizontal: 20, zIndex: 10 },
+  leftScrim: { backgroundColor: 'rgba(24,14,8,0.55)', justifyContent: 'center', paddingHorizontal: 20, zIndex: 10 },
   leftCard: { backgroundColor: '#fff', borderRadius: 28, padding: 24, ...shadow.card },
   leftIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#FFF1DE', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   autoNextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, marginBottom: 22 },
@@ -599,25 +626,25 @@ const styles = StyleSheet.create({
   reportLinkText: { color: colors.muted, fontFamily: font.medium, fontSize: 13 },
   // nudity protection
   blurred: { filter: 'blur(36px)', transform: [{ scale: 1.15 }] } as any,
-  hiddenNote: { position: 'absolute', alignSelf: 'center', top: '45%', flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, backgroundColor: 'rgba(10,22,51,0.75)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
+  hiddenNote: { position: 'absolute', alignSelf: 'center', top: '45%', flexDirection: 'row', alignItems: 'center', gap: 8, ...glass, backgroundColor: 'rgba(31,19,12,0.75)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
   hiddenText: { color: '#fff', fontFamily: font.semi, fontSize: 14 },
   // swipe left = next
-  swipeCue: { position: 'absolute', right: 16, top: '42%', flexDirection: 'row', alignItems: 'center', gap: 6, ...glass, backgroundColor: 'rgba(10,22,51,0.7)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
+  swipeCue: { position: 'absolute', right: 16, top: '42%', flexDirection: 'row', alignItems: 'center', gap: 6, ...glass, backgroundColor: 'rgba(31,19,12,0.7)', borderRadius: 18, paddingHorizontal: 14, height: 36, zIndex: 2 },
   swipeCueText: { color: '#fff', fontFamily: font.semi, fontSize: 14 },
   // web split layout
   splitPage: { flex: 1, padding: 12, gap: 12 },
   splitPageWide: { padding: 12, gap: 12, width: '100%' },
   splitMain: { flex: 1, gap: 12, minHeight: 0 },
   split: { flex: 1, gap: 12, minHeight: 0 },
-  tile: { flex: 1, minHeight: 0, borderRadius: 20, overflow: 'hidden', backgroundColor: '#0E1F47', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  tile: { flex: 1, minHeight: 0, borderRadius: 20, overflow: 'hidden', backgroundColor: '#24150C', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   tileShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 110 },
   tileTop: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', zIndex: 2 },
-  tileTag: { ...glass, backgroundColor: 'rgba(10,22,51,0.6)', borderRadius: 14, paddingHorizontal: 12, height: 30, justifyContent: 'center' },
+  tileTag: { ...glass, backgroundColor: 'rgba(31,19,12,0.6)', borderRadius: 14, paddingHorizontal: 12, height: 30, justifyContent: 'center' },
   tileTagText: { color: '#fff', fontFamily: font.semi, fontSize: 13 },
-  splitChat: { height: 160, borderRadius: 16, backgroundColor: 'rgba(10,22,51,0.45)', paddingTop: 8 },
+  splitChat: { height: 160, borderRadius: 16, backgroundColor: 'rgba(31,19,12,0.45)', paddingTop: 8 },
   tileBottom: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', zIndex: 2 },
   wideBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  sideChat: { width: 340, minHeight: 0, borderRadius: 20, padding: 10, gap: 8, backgroundColor: 'rgba(10,22,51,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  sideChat: { width: 340, minHeight: 0, borderRadius: 20, padding: 10, gap: 8, backgroundColor: 'rgba(31,19,12,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   sideChatHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6 },
   roundGlassSm: { width: 32, height: 32, borderRadius: 16, ...glass, alignItems: 'center', justifyContent: 'center' },
 });

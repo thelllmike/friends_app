@@ -40,7 +40,7 @@ export default function Chats() {
       <FlatList data={recent} keyExtractor={(p) => p.room_id} contentContainerStyle={{ padding: 20, gap: 10, flexGrow: 1 }}
         ListEmptyComponent={(
           <View style={styles.empty}>
-            <View style={styles.emptyIcon}><MessageCircle size={34} color={colors.blue} /></View>
+            <View style={styles.emptyIcon}><MessageCircle size={34} color={colors.accent} /></View>
             <T v="title" style={{ marginTop: 18 }}>No chats yet</T>
             <T style={{ color: colors.muted, textAlign: 'center', marginTop: 6, fontSize: 14 }}>People you meet on video show up here.</T>
             <Button title="Start video chat" onPress={() => router.push('/call')} style={{ marginTop: 22, width: 220 }} small />
@@ -70,7 +70,7 @@ export default function Chats() {
 
 const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 12, ...shadow.card, shadowOpacity: 0.04 },
   name: { fontFamily: font.semi, fontSize: 15, color: colors.text },
   meta: { fontFamily: font.body, fontSize: 12, color: colors.muted, marginTop: 2 },

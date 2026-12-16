@@ -13,7 +13,7 @@ import { colors, font } from '@/lib/theme';
 
 type Linked = { provider: 'google' | 'apple' | 'phone'; email: string | null; phone: string | null; linked_at: string };
 
-const G = ({ size = 17 }: { size?: number; color?: string }) => <Text style={{ fontFamily: font.display, fontSize: size, color: colors.blue }}>G</Text>;
+const G = ({ size = 17 }: { size?: number; color?: string }) => <Text style={{ fontFamily: font.display, fontSize: size, color: colors.accent }}>G</Text>;
 
 export default function LinkedAccounts() {
   const [list, setList] = useState<Linked[] | null>(null);
@@ -71,7 +71,7 @@ export default function LinkedAccounts() {
   return (
     <Screen>
       <SubHeader title="Linked accounts" />
-      {list === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.blue} /> : (
+      {list === null ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} /> : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
           <T style={{ color: colors.muted, fontSize: 14, marginTop: 4 }}>Sign in to the same Friends account with any of these.</T>
           <Group>
@@ -97,5 +97,5 @@ export default function LinkedAccounts() {
 
 const styles = StyleSheet.create({
   btn: { backgroundColor: colors.surface2, borderRadius: 14, paddingHorizontal: 14, height: 34, justifyContent: 'center' },
-  btnText: { fontFamily: font.semi, fontSize: 13, color: colors.blue },
+  btnText: { fontFamily: font.semi, fontSize: 13, color: colors.accent },
 });

@@ -53,7 +53,7 @@ export function TopicPicker({ value, onChange }: { value: string[]; onChange: (v
       {value.length ? (
         <View style={styles.wrap}>
           {value.map((t) => (
-            <Chip key={t} label={`#${t}`} selected onPress={() => remove(t)} icon={<X size={14} color={colors.blue} />} />
+            <Chip key={t} label={`#${t}`} selected onPress={() => remove(t)} icon={<X size={14} color={colors.accent} />} />
           ))}
         </View>
       ) : (
@@ -83,7 +83,7 @@ export function TopicPicker({ value, onChange }: { value: string[]; onChange: (v
 const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff', paddingLeft: 14, paddingRight: 5, marginRight: 24, maxWidth: 560 },
   input: { flex: 1, height: '100%', fontFamily: font.body, fontSize: 15, color: colors.text, outlineStyle: 'none' } as any,
-  addBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, marginRight: 24 },
   hint: { color: colors.muted, fontFamily: font.body, fontSize: 13, marginTop: 8, marginRight: 24 },
   trendHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16, marginBottom: 8 },

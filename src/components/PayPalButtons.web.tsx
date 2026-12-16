@@ -71,7 +71,7 @@ export function PayPalButtons({ plan, onPaid, onError }: {
 
   return (
     <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', minHeight: 50 }}>
-      {loading ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 12 }} /> : null}
+      {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 12 }} /> : null}
       <View ref={box} />
     </View>
   );

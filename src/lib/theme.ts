@@ -5,10 +5,10 @@ export const colors = {
   surface2: '#EEF0FA',
   text: '#1B1B3A',
   muted: '#5F6488',
-  blue: '#1877F2',
-  blueDeep: '#0B5ED7',
-  blueSoft: 'rgba(24,119,242,0.10)',
-  blueBorder: 'rgba(24,119,242,0.55)',
+  accent: '#D9480F',
+  accentDeep: '#B33A0A',
+  accentSoft: 'rgba(232,89,12,0.10)',
+  accentBorder: 'rgba(232,89,12,0.55)',
   success: '#1FA971',
   warning: '#FFB84D',
   danger: '#E5384F',
@@ -16,18 +16,18 @@ export const colors = {
   border: 'rgba(27,27,58,0.08)',
   borderStrong: 'rgba(27,27,58,0.14)',
   // call screens
-  night: '#0D1B3E',
-  nightTop: '#14306B',
-  nightBottom: '#0A1530',
+  night: '#1F130C',
+  nightTop: '#3B2012',
+  nightBottom: '#120A06',
   glass: 'rgba(255,255,255,0.14)',
   glassBorder: 'rgba(255,255,255,0.22)',
   scrim: 'rgba(11,13,26,0.62)',
 };
 
 export const gradient = {
-  accent: ['#1877F2', '#0B5ED7'] as const,
+  accent: ['#E8590C', '#C2410C'] as const,
   premium: ['#FFC266', '#FF9F43'] as const,
-  call: ['#1A3D82', '#0F2557', '#0A1633'] as const,
+  call: ['#3B2012', '#26150B', '#140B06'] as const,
 };
 
 export const radius = { chip: 12, input: 18, button: 22, card: 24, sheet: 32 };
@@ -54,5 +54,5 @@ export const type = {
 
 export const shadow = {
   card: { shadowColor: '#28305A', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 4 },
-  glow: { shadowColor: '#1877F2', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+  glow: { shadowColor: '#E8590C', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
 };

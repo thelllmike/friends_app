@@ -8,7 +8,7 @@ type Tone = 'red' | 'warm' | 'blue';
 const TONES: Record<Tone, { ring: string; fill: string; icon: string }> = {
   red: { ring: 'rgba(229,56,79,0.18)', fill: '#FFD3DA', icon: colors.danger },
   warm: { ring: 'rgba(255,184,77,0.25)', fill: '#FFE2B5', icon: '#F0A030' },
-  blue: { ring: 'rgba(24,119,242,0.18)', fill: '#CFE2FF', icon: colors.blue },
+  blue: { ring: 'rgba(232,89,12,0.18)', fill: '#CFE2FF', icon: colors.accent },
 };
 
 export function StateScreen({ tone, Icon, title, text, primary, secondary, children }: {
