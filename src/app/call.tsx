@@ -16,6 +16,7 @@ import { SWIPE_DISTANCE, useSwipeNext } from '@/call/useSwipeNext';
 import { isWeb, VideoView } from '@/call/rtc';
 import { NUDITY_FEATURE, nudityGuardSupported, useNudityGuard } from '@/call/nudity';
 import { NUDITY_PREF } from '@/call/nudity.shared';
+import { snapshotSupported, useLastFrame } from '@/call/snapshot';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { prefs } from '@/lib/storage';
@@ -105,7 +106,14 @@ export default function CallScreen() {
   });
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const [reportOpen, setReportOpen] = useState<null | 'live' | 'ended'>(null);
+  const [reportOpen, setReportOpenState] = useState<null | 'live' | 'ended'>(null);
+  // Still of the stranger's video, taken when the report sheet opens; sent only with a nudity report.
+  const lastFrame = useLastFrame(call.phase === 'matched' ? call.remote : null);
+  const [reportFrame, setReportFrame] = useState<string | null>(null);
+  const setReportOpen = (v: null | 'live' | 'ended') => {
+    setReportFrame(v ? lastFrame() : null);
+    setReportOpenState(v);
+  };
   // When the partner skips/leaves, search again automatically after a short pause, unless the user
   // tapped Stop or is filling in a report (it resumes when the report sheet closes).
   // Stop applies to this one ended call (keyed by its room), so the next one auto-advances again.
@@ -359,9 +367,11 @@ export default function CallScreen() {
       ) : null}
 
       <ReportSheet visible={!!reportOpen} name={partnerName} onClose={() => setReportOpen(null)}
+        sendsPicture={snapshotSupported && !!reportFrame}
         onSubmit={async (reason, block) => {
           const wasLive = reportOpen === 'live';
-          await call.report(reason, block, wasLive ? undefined : call.lastEnded?.roomId);
+          await call.report(reason, block, wasLive ? undefined : call.lastEnded?.roomId,
+            reason === 'nudity_or_sexual' ? reportFrame : null);
           setReportOpen(null);
           toast(block ? 'Reported and blocked. Thanks for keeping Friends safe.' : 'Thanks, we’ll review your report.');
           if (wasLive) call.joinQueue();

@@ -372,11 +372,11 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
   }, [front]);
 
   /** Report the current (or just-ended) partner. The server ends the call; we then keep searching or stay put. */
-  const report = useCallback(async (reason: string, block: boolean, roomId?: string) => {
+  const report = useCallback(async (reason: string, block: boolean, roomId?: string, snapshot?: string | null) => {
     const room = roomId || matchRef.current?.roomId;
     if (!room) return;
     const inCall = !!matchRef.current && matchRef.current.roomId === room;
-    await api('/reports', { method: 'POST', body: { room_id: room, reason, block } });
+    await api('/reports', { method: 'POST', body: { room_id: room, reason, block, ...(snapshot ? { snapshot } : {}) } });
     if (inCall) finishMatch();
   }, [finishMatch]);
 
