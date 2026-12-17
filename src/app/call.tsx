@@ -29,6 +29,7 @@ import { toast } from '@/components/Toast';
 import { Avatar, Button, LogoMark, T } from '@/components/ui';
 import { OldTv } from '@/components/OldTv';
 import { StoreBadges } from '@/components/StoreBadges';
+import { AreYouThere } from '@/components/AreYouThere';
 import { useMatch } from '@/lib/match';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
@@ -239,12 +240,8 @@ export default function CallScreen() {
     setChatOpen(false);
     setWaitUntil(Date.now() + FACE_RULE.waitMs);
   });
-  useEffect(() => {
-    if (!waitUntil || waitLeft > 0) return;
-    setWaitUntil(null); // eslint-disable-line react-hooks/set-state-in-effect
-    setStopped(false);
-    call.joinQueue();
-  }, [waitUntil, waitLeft]); // eslint-disable-line react-hooks/exhaustive-deps
+  // OK on the "Are you there?" card (enabled when the countdown ends) starts searching again.
+  const faceOk = () => { setWaitUntil(null); setStopped(false); call.joinQueue(); };
 
   useEffect(() => { if (call.error) { toast(call.error, 'error'); call.setError(null); } }, [call.error]); // eslint-disable-line
   useEffect(() => { if (call.messages.length) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }, [call.messages.length]);
@@ -439,6 +436,8 @@ export default function CallScreen() {
         </View>
       ) : null}
 
+      {waiting ? <AreYouThere secondsLeft={waitLeft} onOk={faceOk} onHome={exit} /> : null}
+
       <ReportSheet visible={!!reportOpen} name={partnerName} onClose={() => setReportOpen(null)}
         sendsPicture={snapshotSupported && !!reportFrame}
         onSubmit={async (reason, block) => {
@@ -505,19 +504,7 @@ export default function CallScreen() {
       )}
     </View>
   );
-  const waitContent = (
-    <View style={StyleSheet.absoluteFill}>
-      <OldTv />
-      <View style={styles.tvMid} accessibilityLiveRegion="polite">
-        <View style={[styles.tvPanel, { gap: 8 }]}>
-          <View style={styles.waitRing}><Text style={styles.waitNum} accessibilityLabel={`${waitLeft} seconds`}>{waitLeft}</Text></View>
-          <Text style={styles.tvTitle} accessibilityRole="header">We couldn’t see your face</Text>
-          <Text style={styles.searchSub}>Chats on Friends are face to face. Put your face in the camera. You can meet someone new in {waitLeft} s.</Text>
-          <Button title="Back to home" kind="dark" onPress={exit} style={{ minWidth: 160, marginTop: 10 }} />
-        </View>
-      </View>
-    </View>
-  );
+  const waitContent = <OldTv />;
   const faceGuide = waiting ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub="Keep your face in the camera" />
     : inCall && face.warn && lastChance ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub={`The chat ends in ${face.secondsLeft} s if we can’t see you`} />
       : null;
@@ -640,8 +627,6 @@ const styles = StyleSheet.create({
   faceOval: { width: 110, height: 144, borderRadius: 72, borderWidth: 3, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
   faceTitle: { color: '#fff', fontFamily: font.display, fontSize: 18, textAlign: 'center', marginTop: 14 },
   faceSub: { color: 'rgba(255,255,255,0.85)', fontFamily: font.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
-  waitRing: { width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  waitNum: { color: '#fff', fontFamily: font.display, fontSize: 32 },
   tvPanel: { alignItems: 'center', backgroundColor: 'rgba(18,10,6,0.78)', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 22, maxWidth: 480, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   tvMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 8 },
   tvTitle: { color: '#fff', fontFamily: font.display, fontSize: 22, textAlign: 'center', marginTop: 10 },
