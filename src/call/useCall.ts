@@ -11,7 +11,7 @@ import { Filters, Partner } from '@/lib/match';
 import {
   getLocalStream, MediaStream, RTCIceCandidate, RTCPeerConnection, RTCSessionDescription, stopStream, switchCamera as rtcSwitch,
 } from './rtc';
-import { startCallService, stopCallService } from '../../modules/call-service/src';
+import { setSpeaker, startCallService, stopCallService } from '../../modules/call-service/src';
 
 export type Phase = 'starting' | 'no_camera' | 'searching' | 'no_users' | 'matched' | 'partner_left' | 'reconnecting'
   | 'banned' | 'replaced' | 'error';
@@ -126,6 +126,7 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
       if (pc.current !== p) return;
       const st = (p as any).connectionState;
       if (st === 'connected' && !connectedAtRef.current) {
+        setSpeaker(true); // WebRTC may reset the audio route when the call starts: loudspeaker again
         connectedAtRef.current = Date.now();
         setConnectedAt(connectedAtRef.current);
       }
@@ -285,6 +286,7 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
         const s = await getLocalStream(true);
         localRef.current = s;
         setLocal(s);
+        setSpeaker(true); // video chat: sound from the loudspeaker, not the earpiece
       }
     } catch {
       setPhase('no_camera');
@@ -311,6 +313,7 @@ export function useCall({ filters, onMatched, onEnded }: Opts) {
     stopStream(localRef.current);
     localRef.current = null;
     setLocal(null);
+    setSpeaker(false);
   }, [closePeer, finishMatch]);
 
   useEffect(() => {
