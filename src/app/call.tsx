@@ -30,6 +30,7 @@ import { Avatar, Button, LogoMark, T } from '@/components/ui';
 import { OldTv } from '@/components/OldTv';
 import { StoreBadges } from '@/components/StoreBadges';
 import { AreYouThere } from '@/components/AreYouThere';
+import { ChatRulesNote, SafetyReminderCard } from '@/components/SafetyReminder';
 import { useMatch } from '@/lib/match';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
@@ -148,6 +149,7 @@ export default function CallScreen() {
   });
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const [reportOpen, setReportOpenState] = useState<null | 'live' | 'ended'>(null);
   // Still of the stranger's video, taken when the report sheet opens; sent only with a nudity report.
   const lastFrame = useLastFrame(call.phase === 'matched' ? call.remote : null);
@@ -354,6 +356,7 @@ export default function CallScreen() {
   const chatList = showChat ? (
     <FlatList ref={listRef} data={call.messages} keyExtractor={(x) => x.id} style={styles.chatList}
       contentContainerStyle={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8, flexGrow: 1, justifyContent: 'flex-end' }}
+      ListHeaderComponent={<ChatRulesNote onSafety={() => setSafetyOpen(true)} />}
       ListEmptyComponent={<Text style={[styles.searchSub, { textAlign: 'center' }]}>Say hi to {m?.partner.display_name || 'your match'} 👋</Text>}
       renderItem={({ item }) => (
         <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.pending && { opacity: 0.7 }]}>
@@ -436,6 +439,7 @@ export default function CallScreen() {
         </View>
       ) : null}
 
+      {safetyOpen ? <SafetyReminderCard onClose={() => setSafetyOpen(false)} /> : null}
       {waiting ? <AreYouThere secondsLeft={waitLeft} onOk={faceOk} onHome={exit} /> : null}
 
       <ReportSheet visible={!!reportOpen} name={partnerName} onClose={() => setReportOpen(null)}
