@@ -74,7 +74,10 @@
           "microphonePermission": "Friends uses your microphone for video chats."
         }
       ],
-      "@react-native-google-signin/google-signin",
+      [
+        "@react-native-google-signin/google-signin",
+        { "iosUrlScheme": "com.googleusercontent.apps.1070175240843-eniv2evlkhk7alk6ee8fuge0726pk28j" }
+      ],
       "expo-iap",
       [
         "expo-build-properties",

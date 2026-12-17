@@ -9,6 +9,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://friendstv.tech",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "1070175240843-jk5c421dvu5bavobck4is8vhqgthktj6.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "1070175240843-eniv2evlkhk7alk6ee8fuge0726pk28j.apps.googleusercontent.com",
         "EXPO_PUBLIC_TERMS_URL": "https://friendstv.tech/terms",
         "EXPO_PUBLIC_PRIVACY_URL": "https://friendstv.tech/privacy"
       }
@@ -21,6 +22,7 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://friendstv.tech",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "1070175240843-jk5c421dvu5bavobck4is8vhqgthktj6.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "1070175240843-eniv2evlkhk7alk6ee8fuge0726pk28j.apps.googleusercontent.com",
         "EXPO_PUBLIC_TERMS_URL": "https://friendstv.tech/terms",
         "EXPO_PUBLIC_PRIVACY_URL": "https://friendstv.tech/privacy"
       }

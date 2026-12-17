@@ -7,7 +7,8 @@ const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 const IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 let configured = false;
 
-export const googleAvailable = !!WEB_CLIENT_ID;
+// iOS also needs its own client ID, or the sign-in library throws instead of opening Google.
+export const googleAvailable = !!WEB_CLIENT_ID && (Platform.OS !== 'ios' || !!IOS_CLIENT_ID);
 export const appleSupportedPlatform = Platform.OS === 'ios';
 
 export class Cancelled extends Error {}
