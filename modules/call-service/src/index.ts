@@ -3,7 +3,7 @@
 // "audio" background mode; browsers keep hidden tabs running).
 import { requireOptionalNativeModule } from 'expo';
 
-type Native = { start(title: string, text: string): boolean; stop(): void };
+type Native = { start(title: string, text: string): boolean; stop(): void; setSpeaker?(on: boolean): boolean };
 const native = requireOptionalNativeModule<Native>('CallService');
 
 export function startCallService(title = 'Friends', text = 'Video chat in progress. Tap to return.'): boolean {
@@ -12,4 +12,10 @@ export function startCallService(title = 'Friends', text = 'Video chat in progre
 
 export function stopCallService(): void {
   try { native?.stop(); } catch { /* not running */ }
+}
+
+/** Android: call audio through the loudspeaker (headphones and Bluetooth still take priority). iOS already
+ *  uses the loudspeaker for video chats; elsewhere a no-op. */
+export function setSpeaker(on: boolean): boolean {
+  try { return native?.setSpeaker?.(on) ?? false; } catch { return false; }
 }
