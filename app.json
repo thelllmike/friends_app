@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.example.friends",
+      "bundleIdentifier": "tech.friendstv.app",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Friends uses your camera for video chats.",
@@ -22,7 +22,7 @@
       }
     },
     "android": {
-      "package": "com.example.friends",
+      "package": "tech.friendstv.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,7 +40,8 @@
         "android.permission.FOREGROUND_SERVICE_CAMERA",
         "android.permission.FOREGROUND_SERVICE_MICROPHONE"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -86,11 +87,24 @@
             "deploymentTarget": "16.4"
           }
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#E8590C",
+          "defaultChannel": "online"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": false,
       "baseUrl": "/app"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "92e600fa-e503-4c94-bfa2-d99e15392867"
+      }
+    },
+    "owner": "thellmike"
   }
 }

@@ -15,6 +15,10 @@ class CallService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (intent?.action == ACTION_END) {
+      endEverything()
+      return START_NOT_STICKY
+    }
     val notification = buildNotification(
       intent?.getStringExtra(EXTRA_TITLE) ?: "Friends",
       intent?.getStringExtra(EXTRA_TEXT) ?: "Video chat in progress",
@@ -35,9 +39,17 @@ class CallService : Service() {
     return START_NOT_STICKY
   }
 
-  // The user swiped the app away from recents: end the service with it.
+  // The user swiped the app away from recents: end the call with it.
   override fun onTaskRemoved(rootIntent: Intent?) {
+    endEverything()
+  }
+
+  /** Ends the call completely: the notification goes, and closing the app's process releases the
+   *  camera and microphone and drops the connection (the server tells the partner they left). */
+  private fun endEverything() {
+    stopForeground(STOP_FOREGROUND_REMOVE) // minSdk is 24
     stopSelf()
+    android.os.Process.killProcess(android.os.Process.myPid())
   }
 
   private fun buildNotification(title: String, text: String): Notification {
@@ -62,6 +74,12 @@ class CallService : Service() {
       @Suppress("DEPRECATION")
       Notification.Builder(this)
     }
+    val end = PendingIntent.getService(
+      this, 1, Intent(this, CallService::class.java).setAction(ACTION_END),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    @Suppress("DEPRECATION")
+    builder.addAction(Notification.Action.Builder(null, "End call", end).build())
     return builder
       .setContentTitle(title)
       .setContentText(text)
@@ -77,5 +95,6 @@ class CallService : Service() {
     const val NOTIFICATION_ID = 4711
     const val EXTRA_TITLE = "title"
     const val EXTRA_TEXT = "text"
+    const val ACTION_END = "com.friends.callservice.END"
   }
 }

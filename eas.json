@@ -1,0 +1,37 @@
+{
+  "cli": {
+    "version": ">= 18.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://friendstv.tech",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "1070175240843-jk5c421dvu5bavobck4is8vhqgthktj6.apps.googleusercontent.com",
+        "EXPO_PUBLIC_TERMS_URL": "https://friendstv.tech/terms",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://friendstv.tech/privacy"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://friendstv.tech",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "1070175240843-jk5c421dvu5bavobck4is8vhqgthktj6.apps.googleusercontent.com",
+        "EXPO_PUBLIC_TERMS_URL": "https://friendstv.tech/terms",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://friendstv.tech/privacy"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6848142330",
+        "appleTeamId": "5Q7NL6NTTJ"
+      }
+    }
+  }
+}

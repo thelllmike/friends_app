@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ban, Crown, EyeOff, Globe, Link2, Lock, LogOut, ShieldCheck, Trash2, User } from 'lucide-react-native';
+import { Ban, Bell, Crown, EyeOff, Globe, Link2, Lock, LogOut, ShieldCheck, Trash2, User } from 'lucide-react-native';
 import { Avatar, Screen, T } from '@/components/ui';
 import { confirm, Group, Row } from '@/components/Rows';
 import { toast } from '@/components/Toast';
@@ -10,6 +10,7 @@ import { NUDITY_FEATURE, nudityGuardSupported } from '@/call/nudity';
 import { NUDITY_PREF } from '@/call/nudity.shared';
 import { useAuth } from '@/lib/auth';
 import { prefs } from '@/lib/storage';
+import { ONLINE_ALERTS_PREF, pushSupported, turnOffOnlineAlerts, turnOnOnlineAlerts } from '@/lib/push';
 import { useMatch } from '@/lib/match';
 import { googleSignOut } from '@/lib/signin';
 import { languageName } from '@/lib/languages';
@@ -23,6 +24,16 @@ export default function Settings() {
   const [nudity, setNudity] = useState(true);
   useEffect(() => { prefs.get<boolean>(NUDITY_PREF, true).then(setNudity); }, []);
   const toggleNudity = (v: boolean) => { setNudity(v); prefs.set(NUDITY_PREF, v); };
+  const [alerts, setAlerts] = useState(false);
+  useEffect(() => { prefs.get<string | null>(ONLINE_ALERTS_PREF, null).then((v) => setAlerts(v === 'on')); }, []);
+  const toggleAlerts = async (v: boolean) => {
+    setAlerts(v);
+    if (!v) { await turnOffOnlineAlerts(); return; }
+    if (!(await turnOnOnlineAlerts())) {
+      setAlerts(false);
+      toast('Allow notifications for Friends in your phone’s settings first', 'error');
+    }
+  };
   if (!me) return null;
   const showNudity = NUDITY_FEATURE && nudityGuardSupported;
 
@@ -68,6 +79,10 @@ export default function Settings() {
           {me.is_premium ? <Row Icon={Crown} label="Premium" value={me.features_free ? 'Free for now' : 'Active'} onPress={() => router.push('/premium')} /> : null}
         </Group>
         <Group title="Privacy and safety">
+          {pushSupported ? (
+            <Row Icon={Bell} label="When people are online"
+              right={<Switch value={alerts} onValueChange={toggleAlerts} accessibilityLabel="Notify me when people are online" />} />
+          ) : null}
           <Row Icon={Lock} label="Privacy" onPress={() => router.push('/privacy')} />
           <Row Icon={Ban} label="Blocked users" onPress={() => router.push('/blocked')} />
           <Row Icon={ShieldCheck} label="Safety tips" onPress={() => router.push('/safety-tips')} />
