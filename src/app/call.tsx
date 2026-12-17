@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera, CameraOff, ChevronDown, EyeOff, Flag, Heart, LogOut, MessageCircle, Mic, MicOff, PhoneOff, Radio as RadioIcon, Send,
-  SkipForward, SwitchCamera, Users, VideoOff, CircleAlert, Maximize2, Minimize2, X, ChevronsLeft,
+  SkipForward, SwitchCamera, Users, VideoOff, CircleAlert, Maximize2, Minimize2, X, ChevronsLeft, ScanFace,
 } from 'lucide-react-native';
 import { useCall } from '@/call/useCall';
 import { SWIPE_DISTANCE, useSwipeNext } from '@/call/useSwipeNext';
@@ -17,6 +17,8 @@ import { isWeb, VideoView } from '@/call/rtc';
 import { NUDITY_FEATURE, nudityGuardSupported, useNudityGuard } from '@/call/nudity';
 import { NUDITY_PREF } from '@/call/nudity.shared';
 import { snapshotSupported, useLastFrame } from '@/call/snapshot';
+import { FACE_RULE } from '@/call/face';
+import { useFaceRule } from '@/call/useFaceRule';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { prefs } from '@/lib/storage';
@@ -57,6 +59,43 @@ function Pulse() {
     <View style={styles.pulseWrap}>
       {[0, 0.33, 0.66].map((d) => <Animated.View key={d} style={[styles.pulseRing, ring(d)]} />)}
       <LinearGradient colors={gradient.accent} style={[styles.pulseCore, shadow.glow]}><RadioIcon size={34} color="#fff" /></LinearGradient>
+    </View>
+  );
+}
+
+/** Seconds left until `until` (0 when it has passed or is null), updated every 250 ms. */
+function useSecondsLeft(until: number | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!until) return;
+    setNow(Date.now()); // eslint-disable-line react-hooks/set-state-in-effect
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [until]);
+  return until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0;
+}
+
+/** "Show your face" animation over your own camera: a pulsing face outline with a short message. */
+function FaceGuide({ title, sub }: { title: string; sub?: string }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.faceScrim]} accessibilityLiveRegion="assertive">
+      <Animated.View style={[styles.faceOval, {
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
+        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.93, 1.07] }) }],
+      }]}>
+        <ScanFace size={40} color="#fff" />
+      </Animated.View>
+      <Text style={styles.faceTitle} accessibilityRole="header">{title}</Text>
+      {sub ? <Text style={styles.faceSub}>{sub}</Text> : null}
     </View>
   );
 }
@@ -180,6 +219,22 @@ export default function CallScreen() {
     toast('We skipped someone because nudity was detected. You can report them from Recent.');
     call.next();
   });
+
+  // "Show your face" rule: no face on your camera in the first 20 s of a chat ends it, then a short wait.
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const waitLeft = useSecondsLeft(waitUntil);
+  const waiting = waitUntil !== null;
+  const face = useFaceRule(call.local, call.phase === 'matched' && call.match && call.connectedAt ? call.match.roomId : null, () => {
+    call.hangUp();
+    setChatOpen(false);
+    setWaitUntil(Date.now() + FACE_RULE.waitMs);
+  });
+  useEffect(() => {
+    if (!waitUntil || waitLeft > 0) return;
+    setWaitUntil(null); // eslint-disable-line react-hooks/set-state-in-effect
+    setStopped(false);
+    call.joinQueue();
+  }, [waitUntil, waitLeft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (call.error) { toast(call.error, 'error'); call.setError(null); } }, [call.error]); // eslint-disable-line
   useEffect(() => { if (call.messages.length) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50); }, [call.messages.length]);
@@ -338,7 +393,7 @@ export default function CallScreen() {
     </View>
   ) : (
     <View style={styles.bottom}>
-      {stoppedSearch ? null : <Button testID="stop-search" title="Stop" kind="dark" onPress={stopSearch} style={styles.cancel} />}
+      {stoppedSearch || waiting ? null : <Button testID="stop-search" title="Stop" kind="dark" onPress={stopSearch} style={styles.cancel} />}
     </View>
   );
 
@@ -440,6 +495,22 @@ export default function CallScreen() {
       )}
     </View>
   );
+  const waitContent = (
+    <View style={StyleSheet.absoluteFill}>
+      <OldTv />
+      <View style={styles.tvMid} accessibilityLiveRegion="polite">
+        <View style={[styles.tvPanel, { gap: 8 }]}>
+          <View style={styles.waitRing}><Text style={styles.waitNum} accessibilityLabel={`${waitLeft} seconds`}>{waitLeft}</Text></View>
+          <Text style={styles.tvTitle} accessibilityRole="header">We couldn’t see your face</Text>
+          <Text style={styles.searchSub}>Chats on Friends are face to face. Put your face in the camera. You can meet someone new in {waitLeft} s.</Text>
+          <Button title="Back to home" kind="dark" onPress={exit} style={{ minWidth: 160, marginTop: 10 }} />
+        </View>
+      </View>
+    </View>
+  );
+  const faceGuide = waiting ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub="Keep your face in the camera" />
+    : inCall && face.warn ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub={`The chat ends in ${face.secondsLeft} s if we can’t see you`} />
+      : null;
   const stoppedContent = stoppedPanel('You stopped searching', 'start-again', startAgain, 'Start again');
 
   // ---- stranger and you in two big tiles that fill the screen, on web and in the app (side by side on
@@ -467,7 +538,7 @@ export default function CallScreen() {
     </View>
   ) : (
     <View style={styles.wideBar}>
-      {stoppedSearch ? null : <Button testID="stop-search" title="Stop" kind="dark" onPress={stopSearch} style={[styles.cancel, { width: 280 }]} />}
+      {stoppedSearch || waiting ? null : <Button testID="stop-search" title="Stop" kind="dark" onPress={stopSearch} style={[styles.cancel, { width: 280 }]} />}
     </View>
   );
   const page = (
@@ -476,7 +547,7 @@ export default function CallScreen() {
           <View style={[styles.split, { flexDirection: wide ? 'row' : 'column' }, showChat && !wide && { flex: 0.9 }]}>
             {/* stranger */}
             <View style={[styles.tile, !wide && { flex: 1.4 }]} testID="tile-stranger" {...swipe.panHandlers}>
-              {inCall ? (
+              {inCall && !waiting ? (
                 <>
                   <Animated.View style={[StyleSheet.absoluteFill, swipeStyle]}>
                     <RemotePlaceholder />
@@ -486,7 +557,7 @@ export default function CallScreen() {
                   <LinearGradient colors={['rgba(18,10,6,0.55)', 'transparent']} style={styles.tileShade} pointerEvents="none" />
                   {swipeCue}
                 </>
-              ) : call.phase === 'partner_left' ? tvContent : <><OldTv />{stoppedSearch ? stoppedContent : searchContent(!wide)}</>}
+              ) : waiting ? waitContent : call.phase === 'partner_left' ? tvContent : <><OldTv />{stoppedSearch ? stoppedContent : searchContent(!wide)}</>}
               <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
                 {partnerInfo ?? <View style={styles.tileTag}><Text style={styles.tileTagText}>Stranger</Text></View>}
                 {fsButton}
@@ -496,6 +567,7 @@ export default function CallScreen() {
             {/* you */}
             <View style={styles.tile} testID="tile-you">
               {selfVideo}
+              {faceGuide}
               <View style={[styles.tileTop, { justifyContent: 'space-between' }]}>
                 <View style={styles.tileTag}><Text style={styles.tileTagText}>You</Text></View>
                 {!inCall ? flipButton : null}
@@ -554,6 +626,12 @@ const styles = StyleSheet.create({
   selfTile: { position: 'absolute', top: 120, right: 16, width: 104, height: 148, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: '#3A2418', zIndex: 2 },
   selfTileSearching: { top: 120, width: 84, height: 120, opacity: 0.9 },
   youLabel: { position: 'absolute', bottom: 6, alignSelf: 'center', color: '#fff', fontFamily: font.semi, fontSize: 12, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 },
+  faceScrim: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(18,10,6,0.5)', paddingHorizontal: 16 },
+  faceOval: { width: 110, height: 144, borderRadius: 72, borderWidth: 3, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
+  faceTitle: { color: '#fff', fontFamily: font.display, fontSize: 18, textAlign: 'center', marginTop: 14 },
+  faceSub: { color: 'rgba(255,255,255,0.85)', fontFamily: font.medium, fontSize: 13, textAlign: 'center', marginTop: 4 },
+  waitRing: { width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  waitNum: { color: '#fff', fontFamily: font.display, fontSize: 32 },
   tvPanel: { alignItems: 'center', backgroundColor: 'rgba(18,10,6,0.78)', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 22, maxWidth: 480, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   tvMid: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 8 },
   tvTitle: { color: '#fff', fontFamily: font.display, fontSize: 22, textAlign: 'center', marginTop: 10 },
