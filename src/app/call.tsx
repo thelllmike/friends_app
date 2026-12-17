@@ -32,6 +32,8 @@ import { StoreBadges } from '@/components/StoreBadges';
 import { useMatch } from '@/lib/match';
 import { colors, font, gradient, shadow } from '@/lib/theme';
 
+const FACE_STRIKES_PREF = 'face_strikes';
+
 const fmtTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 function useTimer(since: number | null) {
@@ -220,11 +222,19 @@ export default function CallScreen() {
     call.next();
   });
 
-  // "Show your face" rule: no face on your camera in the first 20 s of a chat ends it, then a short wait.
+  // "Show your face" rule: each chat with no face on your camera in its first 20 s counts once, silently.
+  // The 20th such chat shows the "show your face" animation, then ends with a wait countdown, and the
+  // count starts again.
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const waitLeft = useSecondsLeft(waitUntil);
   const waiting = waitUntil !== null;
+  const [strikes, setStrikes] = useState(0);
+  useEffect(() => { prefs.get<number>(FACE_STRIKES_PREF, 0).then(setStrikes); }, []);
+  const lastChance = strikes >= FACE_RULE.strikesBeforeWait - 1;
   const face = useFaceRule(call.local, call.phase === 'matched' && call.match && call.connectedAt ? call.match.roomId : null, () => {
+    const n = strikes + 1;
+    if (n < FACE_RULE.strikesBeforeWait) { setStrikes(n); prefs.set(FACE_STRIKES_PREF, n); return; }
+    setStrikes(0); prefs.set(FACE_STRIKES_PREF, 0);
     call.hangUp();
     setChatOpen(false);
     setWaitUntil(Date.now() + FACE_RULE.waitMs);
@@ -509,7 +519,7 @@ export default function CallScreen() {
     </View>
   );
   const faceGuide = waiting ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub="Keep your face in the camera" />
-    : inCall && face.warn ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub={`The chat ends in ${face.secondsLeft} s if we can’t see you`} />
+    : inCall && face.warn && lastChance ? <FaceGuide title={call.camOn ? 'Show your face' : 'Turn your camera on'} sub={`The chat ends in ${face.secondsLeft} s if we can’t see you`} />
       : null;
   const stoppedContent = stoppedPanel('You stopped searching', 'start-again', startAgain, 'Start again');
 
