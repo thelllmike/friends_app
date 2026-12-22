@@ -1,6 +1,6 @@
 // Settings (design 13).
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ban, Bell, Crown, EyeOff, Globe, Link2, Lock, LogOut, ShieldCheck, Trash2, User } from 'lucide-react-native';
 import { Avatar, Screen, T } from '@/components/ui';
@@ -31,7 +31,8 @@ export default function Settings() {
     if (!v) { await turnOffOnlineAlerts(); return; }
     if (!(await turnOnOnlineAlerts())) {
       setAlerts(false);
-      toast('Allow notifications for Friends in your phone’s settings first', 'error');
+      toast(Platform.OS === 'web' ? 'Allow notifications for this site in your browser settings first'
+        : 'Allow notifications for Friends in your phone’s settings first', 'error');
     }
   };
   if (!me) return null;

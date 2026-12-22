@@ -1,6 +1,6 @@
 // Service worker for the installed web app (PWA). Deliberately caches nothing: everything comes from the
 // network, so a new web build shows up on the next open. With no connection, opening the app shows a small
-// "you're offline" page instead of the browser's error page.
+// "you're offline" page instead of the browser's error page. It also shows notifications (see the end).
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Friends</title>
 <style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -18,4 +18,27 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request).catch(() => new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })),
   );
+});
+
+// Notifications (web push from our server: "people are online" and the admin's own messages).
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch { msg = { body: event.data && event.data.text() }; }
+  const kind = (msg.data && msg.data.kind) || 'friends';
+  event.waitUntil(self.registration.showNotification(msg.title || 'Friends', {
+    body: msg.body || '',
+    icon: '/app/icons/icon-192.png',
+    badge: '/app/icons/icon-192.png',
+    tag: kind, // a newer "people are online" replaces the older one
+    data: { url: '/app/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/app/';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+    const open = wins.find((w) => new URL(w.url).pathname.startsWith('/app'));
+    return open ? open.focus() : self.clients.openWindow(url);
+  }));
 });
